@@ -1,0 +1,4 @@
+{
+  "_schema": "測驗題庫。欄位：id、level（初階／中階／高階）、type（符號辨識／中文配注音／聽音測驗）、prompt、answer、distractors（干擾選項）。",
+  "questions": []
+}

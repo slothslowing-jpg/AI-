@@ -1,0 +1,13 @@
+{
+  "coins": {
+    "perCorrectListeningAnswer": 1,
+    "perWrongListeningAnswer": -5,
+    "perPassedLearningLevel": 1,
+    "allowNegativeBalance": false
+  },
+  "shop": {
+    "itemsPerCategory": 20,
+    "priceAdjustmentPerItem": 5
+  },
+  "_notes": "allowNegativeBalance 為待確認項目（GDD 第 9 節）。數值如有調整只改此檔。"
+}
