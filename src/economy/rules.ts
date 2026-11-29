@@ -3,6 +3,8 @@ export const RULES = {
   coins: {
     perCorrectListeningAnswer: 1,
     perWrongListeningAnswer: -5,
+    perCorrectOtherAnswer: 1,
+    perWrongOtherAnswer: 0,
     perPassedLearningLevel: 1,
     minimumBalance: 0,
   },

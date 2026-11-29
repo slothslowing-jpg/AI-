@@ -80,14 +80,18 @@ export interface GradeResult {
   coinDelta: number;
 }
 
-// 聽音測驗才有金幣獎懲；其他題型金幣變動為 0（待 GDD 確認）。
+// 聽音題：答對 +1、答錯 -5；其他題型：答對 +1、答錯 0（暫定，見 content/rules.json）。
 export function gradeAnswer(question: Question, chosen: string): GradeResult {
   const correct = chosen === question.answer;
-  if (question.kind !== "listen") return { correct, coinDelta: 0 };
+  const c = RULES.coins;
+  if (question.kind === "listen") {
+    return {
+      correct,
+      coinDelta: correct ? c.perCorrectListeningAnswer : c.perWrongListeningAnswer,
+    };
+  }
   return {
     correct,
-    coinDelta: correct
-      ? RULES.coins.perCorrectListeningAnswer
-      : RULES.coins.perWrongListeningAnswer,
+    coinDelta: correct ? c.perCorrectOtherAnswer : c.perWrongOtherAnswer,
   };
 }

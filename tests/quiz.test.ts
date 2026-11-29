@@ -53,12 +53,16 @@ test("session does not repeat a target within one full cycle", () => {
   assert.equal(new Set(targets).size, pool.length);
 });
 
-test("grading: listen correct +1, listen wrong -5, match has no coin change", () => {
+test("grading: listen correct +1, listen wrong -5", () => {
   const q = makeQuestion(ALL, ALL[0], "listen", seeded(4));
   const wrong = q.choices.find((c) => c !== q.answer) as string;
   assert.deepEqual(gradeAnswer(q, q.answer), { correct: true, coinDelta: 1 });
   assert.deepEqual(gradeAnswer(q, wrong), { correct: false, coinDelta: -5 });
+});
 
+test("grading: match correct +1, match wrong 0", () => {
   const m = makeQuestion(ALL, ALL[0], "match", seeded(4));
-  assert.deepEqual(gradeAnswer(m, m.answer), { correct: true, coinDelta: 0 });
+  const wrong = m.choices.find((c) => c !== m.answer) as string;
+  assert.deepEqual(gradeAnswer(m, m.answer), { correct: true, coinDelta: 1 });
+  assert.deepEqual(gradeAnswer(m, wrong), { correct: false, coinDelta: 0 });
 });
