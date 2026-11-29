@@ -1,0 +1,69 @@
+import { PRESETS } from "./princess.ts";
+import type { RoomApi } from "./scene.ts";
+
+const KEY = "zhuyin.princess";
+
+export function savedPrincessIndex(): number {
+  try {
+    const v = Number(localStorage.getItem(KEY));
+    return Number.isInteger(v) && v >= 0 && v < PRESETS.length ? v : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function savePrincessIndex(i: number): void {
+  try {
+    localStorage.setItem(KEY, String(i));
+  } catch {
+    // 無法儲存就算了
+  }
+}
+
+// 房間下緣的按鈕：站／坐／躺，以及三位公主的選擇。
+export function buildRoomControls(parent: HTMLElement, api: RoomApi): void {
+  const bar = document.createElement("div");
+  bar.className = "stage-controls";
+
+  const actions = document.createElement("div");
+  actions.className = "ctl-group";
+  const defs: { label: string; title: string; run: () => void }[] = [
+    { label: "站", title: "站起來", run: () => api.act({ kind: "stand" }) },
+    { label: "坐", title: "坐沙發", run: () => api.act({ kind: "sit" }) },
+    { label: "躺", title: "躺床上", run: () => api.act({ kind: "lie" }) },
+  ];
+  for (const d of defs) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "act";
+    b.textContent = d.label;
+    b.title = d.title;
+    b.setAttribute("aria-label", d.title);
+    b.addEventListener("click", d.run);
+    actions.append(b);
+  }
+
+  const picks = document.createElement("div");
+  picks.className = "ctl-group";
+  const buttons: HTMLButtonElement[] = [];
+  PRESETS.forEach((p, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "pick";
+    b.style.setProperty("--swatch", `#${p.dress.toString(16).padStart(6, "0")}`);
+    b.style.setProperty("--hair", `#${p.hair.toString(16).padStart(6, "0")}`);
+    b.title = p.name;
+    b.setAttribute("aria-label", `選擇${p.name}`);
+    b.setAttribute("aria-pressed", String(i === api.princessIndex()));
+    b.addEventListener("click", () => {
+      api.setPrincess(i);
+      savePrincessIndex(i);
+      buttons.forEach((x, j) => x.setAttribute("aria-pressed", String(j === i)));
+    });
+    buttons.push(b);
+    picks.append(b);
+  });
+
+  bar.append(actions, picks);
+  parent.append(bar);
+}

@@ -12,6 +12,8 @@ import {
   type QuestionKind,
   type ZhuyinSymbol,
 } from "./learning/quiz.ts";
+import { mountRoom } from "./room/scene.ts";
+import { buildRoomControls, savedPrincessIndex } from "./room/ui.ts";
 
 const ALL = (zhuyinData as unknown as { symbols: ZhuyinSymbol[] }).symbols;
 const FINAL_RULES = (syllableData as unknown as { finals: FinalRule[] }).finals;
@@ -358,3 +360,16 @@ function renderSummary(): void {
 }
 
 startSession();
+
+// ---------- 上半屏：3D 公主房間 ----------
+const stage = document.querySelector(".stage") as HTMLElement;
+const stage3d = document.getElementById("stage3d") as HTMLElement;
+const roomApi = mountRoom(stage3d, savedPrincessIndex());
+if (roomApi) {
+  stage.classList.add("has-3d"); // 隱藏占位畫面
+  buildRoomControls(stage, roomApi);
+  // 測試用：網址加上 ?debug 才會把房間狀態開放給 window
+  if (new URLSearchParams(location.search).has("debug")) {
+    (window as unknown as { __room: unknown }).__room = roomApi;
+  }
+}

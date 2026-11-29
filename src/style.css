@@ -372,8 +372,8 @@ body {
 }
 
 .slot {
-  min-width: clamp(52px, 12vh, 96px);
-  height: clamp(52px, 13vh, 100px);
+  min-width: clamp(48px, 10vh, 88px);
+  height: clamp(48px, 10vh, 88px);
   padding: 0 10px;
   display: flex;
   align-items: center;
@@ -502,5 +502,103 @@ body {
   .slot {
     height: 44px;
     font-size: 26px;
+  }
+}
+
+/* ---------- 上半屏：3D 房間 ---------- */
+.stage3d {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.stage.has-3d .room {
+  display: none; /* 3D 成功載入後，不再顯示占位畫面 */
+}
+
+.stage-controls {
+  position: absolute;
+  z-index: 2;
+  left: 10px;
+  right: 10px;
+  bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none; /* 只有按鈕本身可點，其餘區域讓點擊穿透到房間 */
+}
+
+.ctl-group {
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.act,
+.pick {
+  width: 46px;
+  height: 46px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  font: inherit;
+  font-size: 20px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.18);
+}
+
+.act {
+  background: var(--pink);
+  color: #fff;
+}
+
+.act:active {
+  transform: translateY(2px);
+}
+
+.pick {
+  background: linear-gradient(135deg, var(--hair) 0 45%, var(--swatch) 45% 100%);
+}
+
+.pick[aria-pressed="true"] {
+  border-color: var(--ink);
+  transform: scale(1.1);
+}
+
+@media (max-height: 460px) {
+  .act,
+  .pick {
+    width: 38px;
+    height: 38px;
+    font-size: 17px;
+  }
+}
+
+/* 平板橫向等寬螢幕：房間區拉高一點，公主才不會太小 */
+@media (min-aspect-ratio: 4/3) and (min-height: 600px) {
+  #app {
+    grid-template-rows: 50fr 50fr;
+  }
+  .chips.initials {
+    grid-template-columns: repeat(11, minmax(0, 1fr));
+  }
+}
+
+/* 手機橫向：左邊房間、右邊測驗並排，兩邊都有足夠的高度，仍是單一畫面 */
+@media (max-height: 460px) and (orientation: landscape) {
+  #app {
+    grid-template-columns: minmax(0, 40fr) minmax(0, 60fr);
+    grid-template-rows: 1fr;
+  }
+  .quiz {
+    border-top: 0;
+    border-left: 4px solid var(--pink);
+  }
+  .tabs {
+    gap: 6px 8px;
+  }
+  .tab {
+    padding: 4px 10px;
+    font-size: 14px;
   }
 }
