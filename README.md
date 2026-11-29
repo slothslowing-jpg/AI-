@@ -15,5 +15,8 @@ assets/      圖片、3D 模型、音效
 tests/       金幣規則、題庫與商品完整性測試
 ```
 
+## 遊戲模式
+共 10 款，詳見 [docs/GDD.md 第 3.5 節](docs/GDD.md)。
+
 ## 待決定事項
-見 [docs/GDD.md 第 2 節](docs/GDD.md)：遊戲數量、角色參考素材。
+見 [docs/GDD.md 第 10 節](docs/GDD.md)：商店完整類別名單、角色參考素材。

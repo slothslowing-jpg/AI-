@@ -3,11 +3,11 @@
     "perCorrectListeningAnswer": 1,
     "perWrongListeningAnswer": -5,
     "perPassedLearningLevel": 1,
-    "allowNegativeBalance": false
+    "minimumBalance": 0
   },
   "shop": {
     "itemsPerCategory": 20,
     "priceAdjustmentPerItem": 5
   },
-  "_notes": "allowNegativeBalance 為待確認項目（GDD 第 9 節）。數值如有調整只改此檔。"
+  "_notes": "金幣餘額下限為 0，任何扣款都不可使餘額為負。數值如有調整只改此檔。"
 }

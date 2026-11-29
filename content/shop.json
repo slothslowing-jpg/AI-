@@ -1,11 +1,14 @@
 {
   "_schema": "商店商品。每個 category 須有 20 項（GDD 第 2 節）。欄位：id、name、price、model3d（3D 模型路徑）、coversChest（3D 人物胸部是否需衣物遮蔽）。",
-  "_pending": "文件提到「11 類商品」，但只明確列出髮型、眼鏡、上衣、褲子（含短褲）、鞋子（含長靴、拖鞋、高跟鞋）。其餘類別待確認後再補。",
+  "_pending": "文件列出的類別為：髮型、眼鏡、上衣、褲子（含短褲）、裙子、鞋子（含長靴、拖鞋、高跟鞋）、首飾、家具，並以「…等」結尾。「…等」的其他類別待確認後再補。",
   "categories": [
     { "id": "hair", "name": "髮型", "items": [] },
     { "id": "glasses", "name": "眼鏡", "items": [] },
     { "id": "top", "name": "上衣", "items": [] },
     { "id": "pants", "name": "褲子（含短褲）", "items": [] },
-    { "id": "shoes", "name": "鞋子（含長靴、拖鞋、高跟鞋）", "items": [] }
+    { "id": "skirt", "name": "裙子", "items": [] },
+    { "id": "shoes", "name": "鞋子（含長靴、拖鞋、高跟鞋）", "items": [] },
+    { "id": "jewelry", "name": "首飾", "items": [] },
+    { "id": "furniture", "name": "家具", "items": [] }
   ]
 }
