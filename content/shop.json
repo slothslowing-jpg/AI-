@@ -1,6 +1,6 @@
 {
   "_schema": "商店商品。每個 category 須有 20 項（GDD 第 2 節）。欄位：id、name、price、model3d（3D 模型路徑）、coversChest（3D 人物胸部是否需衣物遮蔽）。",
-  "_note": "共 11 類（GDD 3.3）。首飾為大類，子類 headwear、earring、ring、necklace 各 20 項（待確認假設）。",
+  "_note": "共 11 類（GDD 3.3）。首飾為一個類別，共 20 項，每項的 style 欄位標註 headwear（頭飾）、earring（耳環）、ring（戒指）或 necklace（項鏈）。",
   "categories": [
     { "id": "hair", "name": "髮型", "items": [] },
     { "id": "glasses", "name": "眼鏡", "items": [] },
@@ -8,12 +8,7 @@
     { "id": "pants", "name": "褲子（含短褲）", "items": [] },
     { "id": "skirt", "name": "裙子", "items": [] },
     { "id": "shoes", "name": "鞋子（含長靴、拖鞋、高跟鞋）", "items": [] },
-    { "id": "jewelry", "name": "首飾", "subcategories": [
-      { "id": "headwear", "name": "頭飾", "items": [] },
-      { "id": "earring", "name": "耳環", "items": [] },
-      { "id": "ring", "name": "戒指", "items": [] },
-      { "id": "necklace", "name": "項鏈", "items": [] }
-    ] },
+    { "id": "jewelry", "name": "首飾", "styles": ["headwear", "earring", "ring", "necklace"], "items": [] },
     { "id": "furniture", "name": "家具", "items": [] },
     { "id": "wallpaper", "name": "壁紙", "items": [] },
     { "id": "floor", "name": "地板", "items": [] },
