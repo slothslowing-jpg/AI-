@@ -39,6 +39,18 @@ test("question has 4 unique choices and contains the answer once", () => {
   assert.equal(q.choices.filter((c) => c === q.answer).length, 1);
 });
 
+test("distractors come from the same type as the target", () => {
+  for (const target of ALL) {
+    for (const kind of ["listen", "match"] as const) {
+      const q = makeQuestion(ALL, target, kind, seeded(7));
+      const types = q.choices.map((c) =>
+        ALL.find((s) => (kind === "listen" ? s.symbol : s.pinyin) === c)?.type,
+      );
+      assert.ok(types.every((t) => t === target.type), `${target.symbol} ${kind}`);
+    }
+  }
+});
+
 test("listen questions answer with the symbol, match questions with pinyin", () => {
   const listen = makeQuestion(ALL, ALL[5], "listen", seeded(2));
   const match = makeQuestion(ALL, ALL[5], "match", seeded(2));

@@ -49,7 +49,10 @@ export function makeQuestion(
   if (others.length < choiceCount - 1) {
     throw new RangeError("not enough symbols to build choices");
   }
-  const distractors = shuffle(others, rng)
+  // 干擾選項優先取同類（聲母配聲母、韻母配韻母），避免一眼看出答案。
+  const sameType = others.filter((s) => s.type === target.type);
+  const candidates = sameType.length >= choiceCount - 1 ? sameType : others;
+  const distractors = shuffle(candidates, rng)
     .slice(0, choiceCount - 1)
     .map((s) => valueOf(s, kind));
   const answer = valueOf(target, kind);
