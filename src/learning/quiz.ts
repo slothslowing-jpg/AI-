@@ -6,14 +6,13 @@ export type QuestionKind = "listen" | "match";
 export interface ZhuyinSymbol {
   symbol: string;
   type: "聲母" | "韻母";
-  pinyin: string;
   level: "初階" | "中階";
 }
 
 export interface Question {
   kind: QuestionKind;
   target: ZhuyinSymbol;
-  // listen：聽讀音，選符號；match：看符號，選拼音。
+  // listen：聽讀音，選符號；match：看符號，找出一樣的符號。選項一律是注音符號，不用英文拼音。
   choices: string[];
   answer: string;
 }
@@ -34,10 +33,6 @@ export function shuffle<T>(items: readonly T[], rng: Rng = Math.random): T[] {
   return out;
 }
 
-function valueOf(s: ZhuyinSymbol, kind: QuestionKind): string {
-  return kind === "listen" ? s.symbol : s.pinyin;
-}
-
 export function makeQuestion(
   all: readonly ZhuyinSymbol[],
   target: ZhuyinSymbol,
@@ -54,8 +49,8 @@ export function makeQuestion(
   const candidates = sameType.length >= choiceCount - 1 ? sameType : others;
   const distractors = shuffle(candidates, rng)
     .slice(0, choiceCount - 1)
-    .map((s) => valueOf(s, kind));
-  const answer = valueOf(target, kind);
+    .map((s) => s.symbol);
+  const answer = target.symbol;
   return { kind, target, choices: shuffle([answer, ...distractors], rng), answer };
 }
 

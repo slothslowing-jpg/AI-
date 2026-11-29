@@ -9,7 +9,6 @@ import {
   poolFor,
   type Level,
   type Question,
-  type QuestionKind,
   type ZhuyinSymbol,
 } from "./learning/quiz.ts";
 import type { FocusPart } from "./room/princess.ts";
@@ -30,19 +29,14 @@ const COIN_KEY = "zhuyin.coins";
 const WARDROBE_KEY = "zhuyin.wardrobe";
 const CATALOG = buildCatalog(shopData as unknown as RawShop);
 const LEVELS: Level[] = ["初階", "中階", "高階"];
-const KINDS: { kind: QuestionKind; label: string }[] = [
-  { kind: "listen", label: "聽音" },
-  { kind: "match", label: "看符號" },
-];
 
-type View = "quiz" | "pinyin" | "shop";
+type View = "quiz" | "spell" | "shop";
 
 interface State {
   view: View;
   initial: string | null; // 認識拼音：目前選的聲母
   final: string; // 認識拼音：目前選的韻母
   level: Level;
-  kind: QuestionKind;
   questions: Question[];
   index: number;
   correct: number;
@@ -104,7 +98,6 @@ const state: State = {
   initial: "ㄅ",
   final: "ㄚ",
   level: "初階",
-  kind: "listen",
   questions: [],
   index: 0,
   correct: 0,
@@ -121,7 +114,7 @@ let nextTimer: number | undefined;
 
 function startSession(): void {
   window.clearTimeout(nextTimer);
-  state.questions = makeSession(poolFor(ALL, state.level), SESSION_LENGTH, state.kind, Math.random, ALL);
+  state.questions = makeSession(poolFor(ALL, state.level), SESSION_LENGTH, "listen", Math.random, ALL);
   state.index = 0;
   state.correct = 0;
   state.locked = false;
@@ -131,7 +124,7 @@ function startSession(): void {
 
 function autoSpeak(): void {
   const q = state.questions[state.index];
-  if (q && q.kind === "listen") speak(q.target.symbol);
+  if (q) speak(q.target.symbol);
 }
 
 // ---------- 畫面 ----------
@@ -190,7 +183,7 @@ function render(): void {
     tabGroup<View>(
       [
         { value: "quiz", label: "測驗" },
-        { value: "pinyin", label: "認識拼音" },
+        { value: "spell", label: "認識拼音" },
         { value: "shop", label: "商店" },
       ],
       state.view,
@@ -214,20 +207,12 @@ function render(): void {
           startSession();
         },
       ),
-      tabGroup(
-        KINDS.map((k) => ({ value: k.kind, label: k.label })),
-        state.kind,
-        (k) => {
-          state.kind = k;
-          startSession();
-        },
-      ),
     );
   }
   quizRoot.append(tabs);
 
-  if (state.view === "pinyin") {
-    renderPinyin();
+  if (state.view === "spell") {
+    renderSpell();
     return;
   }
   if (state.view === "shop") {
@@ -251,17 +236,10 @@ function renderQuestion(q: Question): void {
   progress.append(el("span", "", `${state.index + 1} / ${state.questions.length}`), bar);
 
   const prompt = el("div", "prompt");
-  if (q.kind === "listen") {
-    const btn = el("button", "speak-btn", "再聽一次");
-    btn.type = "button";
-    btn.addEventListener("click", () => speak(q.target.symbol));
-    prompt.append(el("div", "prompt-text", "聽聽看，是哪一個符號？"), btn);
-  } else {
-    prompt.append(
-      el("div", "prompt-symbol", q.target.symbol),
-      el("div", "prompt-text", "它的拼音是？"),
-    );
-  }
+  const btn = el("button", "speak-btn", "再聽一次");
+  btn.type = "button";
+  btn.addEventListener("click", () => speak(q.target.symbol));
+  prompt.append(el("div", "prompt-text", "聽聽看，是哪一個注音？"), btn);
 
   const choices = el("div", "choices");
   const feedback = el("div", "feedback");
@@ -394,7 +372,7 @@ function renderShopView(): void {
 }
 
 // ---------- 認識拼音：聲母＋韻母拼讀 ----------
-function renderPinyin(): void {
+function renderSpell(): void {
   const valid = new Set(validInitials(FINAL_RULES, state.final));
   const syllable = state.initial
     ? buildSyllable(ALL, FINAL_RULES, state.initial, state.final)
@@ -404,7 +382,7 @@ function renderPinyin(): void {
   const row = el("div", "syllable-row");
   const result = el("div", "slot slot-result");
   if (syllable) {
-    result.append(el("div", "slot-zhuyin", syllable.zhuyin), el("div", "slot-pinyin", syllable.pinyin));
+    result.append(el("div", "slot-zhuyin", syllable.zhuyin));
   } else {
     result.append(el("div", "slot-zhuyin", "？"));
   }

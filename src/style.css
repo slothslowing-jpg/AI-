@@ -238,12 +238,6 @@ body {
   text-align: center;
 }
 
-.prompt-symbol {
-  font-size: clamp(36px, 70cqh, 130px);
-  line-height: 1;
-  font-weight: 800;
-}
-
 .prompt-text {
   min-width: 0;
   font-size: clamp(17px, 3.2vh, 28px);
@@ -401,11 +395,6 @@ body {
 
 .slot-result .slot-zhuyin {
   line-height: 1;
-}
-
-.slot-result .slot-pinyin {
-  font-size: clamp(14px, 2.6vh, 22px);
-  color: var(--muted);
 }
 
 .op {

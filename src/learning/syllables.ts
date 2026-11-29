@@ -6,8 +6,7 @@ export interface FinalRule {
 }
 
 export interface Syllable {
-  zhuyin: string; // 例如 ㄅㄚ
-  pinyin: string; // 例如 ba
+  zhuyin: string; // 例如 ㄅㄚ（只用注音，不放英文拼音）
 }
 
 // 聲母＋韻母。沒有這個音就回傳 null。
@@ -22,7 +21,7 @@ export function buildSyllable(
   const i = all.find((s) => s.symbol === initial && s.type === "聲母");
   const f = all.find((s) => s.symbol === final && s.type === "韻母");
   if (!i || !f) return null;
-  return { zhuyin: initial + final, pinyin: i.pinyin + f.pinyin };
+  return { zhuyin: initial + final };
 }
 
 export function validInitials(rules: readonly FinalRule[], final: string): string[] {

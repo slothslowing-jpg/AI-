@@ -43,19 +43,28 @@ test("distractors come from the same type as the target", () => {
   for (const target of ALL) {
     for (const kind of ["listen", "match"] as const) {
       const q = makeQuestion(ALL, target, kind, seeded(7));
-      const types = q.choices.map((c) =>
-        ALL.find((s) => (kind === "listen" ? s.symbol : s.pinyin) === c)?.type,
-      );
+      const types = q.choices.map((c) => ALL.find((s) => s.symbol === c)?.type);
       assert.ok(types.every((t) => t === target.type), `${target.symbol} ${kind}`);
     }
   }
 });
 
-test("listen questions answer with the symbol, match questions with pinyin", () => {
-  const listen = makeQuestion(ALL, ALL[5], "listen", seeded(2));
-  const match = makeQuestion(ALL, ALL[5], "match", seeded(2));
-  assert.equal(listen.answer, ALL[5].symbol);
-  assert.equal(match.answer, ALL[5].pinyin);
+test("every question answers with a zhuyin symbol, never English letters", () => {
+  for (const kind of ["listen", "match"] as const) {
+    const q = makeQuestion(ALL, ALL[5], kind, seeded(2));
+    assert.equal(q.answer, ALL[5].symbol, kind);
+  }
+});
+
+test("no English pinyin anywhere in the symbol data or in any choice", () => {
+  assert.ok(ALL.every((s) => !("pinyin" in s)), "pinyin field should be gone");
+  const latin = /[A-Za-züêÜÊ]/;
+  for (const target of ALL) {
+    for (const kind of ["listen", "match"] as const) {
+      const q = makeQuestion(ALL, target, kind, seeded(9));
+      assert.ok(![q.answer, ...q.choices].some((c) => latin.test(c)), `${target.symbol} ${kind}`);
+    }
+  }
 });
 
 test("session does not repeat a target within one full cycle", () => {

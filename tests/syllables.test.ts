@@ -8,11 +8,11 @@ const read = (p: string) => JSON.parse(readFileSync(new URL(p, import.meta.url),
 const ALL: ZhuyinSymbol[] = read("../content/zhuyin.json").symbols;
 const RULES: FinalRule[] = read("../content/syllables.json").finals;
 
-test("known syllables are built with the right pinyin", () => {
-  assert.deepEqual(buildSyllable(ALL, RULES, "ㄅ", "ㄚ"), { zhuyin: "ㄅㄚ", pinyin: "ba" });
-  assert.deepEqual(buildSyllable(ALL, RULES, "ㄐ", "ㄧ"), { zhuyin: "ㄐㄧ", pinyin: "ji" });
-  assert.deepEqual(buildSyllable(ALL, RULES, "ㄓ", "ㄨ"), { zhuyin: "ㄓㄨ", pinyin: "zhu" });
-  assert.deepEqual(buildSyllable(ALL, RULES, "ㄕ", "ㄚ"), { zhuyin: "ㄕㄚ", pinyin: "sha" });
+test("known syllables are built from zhuyin only (no English letters)", () => {
+  assert.deepEqual(buildSyllable(ALL, RULES, "ㄅ", "ㄚ"), { zhuyin: "ㄅㄚ" });
+  assert.deepEqual(buildSyllable(ALL, RULES, "ㄐ", "ㄧ"), { zhuyin: "ㄐㄧ" });
+  assert.deepEqual(buildSyllable(ALL, RULES, "ㄓ", "ㄨ"), { zhuyin: "ㄓㄨ" });
+  assert.deepEqual(buildSyllable(ALL, RULES, "ㄕ", "ㄚ"), { zhuyin: "ㄕㄚ" });
 });
 
 test("combinations that are not syllables return null", () => {
