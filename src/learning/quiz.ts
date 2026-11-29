@@ -1,0 +1,93 @@
+import { RULES } from "../economy/rules.ts";
+
+export type Level = "初階" | "中階" | "高階";
+export type QuestionKind = "listen" | "match";
+
+export interface ZhuyinSymbol {
+  symbol: string;
+  type: "聲母" | "韻母";
+  pinyin: string;
+  level: "初階" | "中階";
+}
+
+export interface Question {
+  kind: QuestionKind;
+  target: ZhuyinSymbol;
+  // listen：聽讀音，選符號；match：看符號，選拼音。
+  choices: string[];
+  answer: string;
+}
+
+export type Rng = () => number;
+
+// 初階＝聲母，中階＝韻母，高階＝全部符號（見 content/zhuyin.json 的 _levelRule）。
+export function poolFor(all: readonly ZhuyinSymbol[], level: Level): ZhuyinSymbol[] {
+  return level === "高階" ? [...all] : all.filter((s) => s.level === level);
+}
+
+export function shuffle<T>(items: readonly T[], rng: Rng = Math.random): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+function valueOf(s: ZhuyinSymbol, kind: QuestionKind): string {
+  return kind === "listen" ? s.symbol : s.pinyin;
+}
+
+export function makeQuestion(
+  all: readonly ZhuyinSymbol[],
+  target: ZhuyinSymbol,
+  kind: QuestionKind,
+  rng: Rng = Math.random,
+  choiceCount = 4,
+): Question {
+  const others = all.filter((s) => s.symbol !== target.symbol);
+  if (others.length < choiceCount - 1) {
+    throw new RangeError("not enough symbols to build choices");
+  }
+  const distractors = shuffle(others, rng)
+    .slice(0, choiceCount - 1)
+    .map((s) => valueOf(s, kind));
+  const answer = valueOf(target, kind);
+  return { kind, target, choices: shuffle([answer, ...distractors], rng), answer };
+}
+
+// 一局題目：同一輪內不重複，用完後重新洗牌。
+export function makeSession(
+  pool: readonly ZhuyinSymbol[],
+  count: number,
+  kind: QuestionKind,
+  rng: Rng = Math.random,
+  all: readonly ZhuyinSymbol[] = pool,
+): Question[] {
+  if (pool.length === 0) throw new RangeError("empty pool");
+  const questions: Question[] = [];
+  let order: ZhuyinSymbol[] = [];
+  while (questions.length < count) {
+    if (order.length === 0) order = shuffle(pool, rng);
+    const target = order.shift() as ZhuyinSymbol;
+    questions.push(makeQuestion(all, target, kind, rng));
+  }
+  return questions;
+}
+
+export interface GradeResult {
+  correct: boolean;
+  coinDelta: number;
+}
+
+// 聽音測驗才有金幣獎懲；其他題型金幣變動為 0（待 GDD 確認）。
+export function gradeAnswer(question: Question, chosen: string): GradeResult {
+  const correct = chosen === question.answer;
+  if (question.kind !== "listen") return { correct, coinDelta: 0 };
+  return {
+    correct,
+    coinDelta: correct
+      ? RULES.coins.perCorrectListeningAnswer
+      : RULES.coins.perWrongListeningAnswer,
+  };
+}

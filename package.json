@@ -1,0 +1,13 @@
+{
+  "name": "zhuyin-island",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "注音小島：4～6 歲注音互動學習網頁遊戲",
+  "scripts": {
+    "test": "node --experimental-strip-types --test tests/*.test.ts"
+  },
+  "engines": {
+    "node": ">=22.6"
+  }
+}
