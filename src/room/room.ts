@@ -5,9 +5,12 @@ import {
   Mesh,
   MeshStandardMaterial,
   SphereGeometry,
+  type Material,
   type Object3D,
 } from "three";
+import type { FloorLook, WallpaperLook } from "../shop/catalog.ts";
 import { BED, SOFA } from "./plan.ts";
+import { floorTexture, wallpaperTexture } from "./surface.ts";
 
 export const ROOM_SIZE = { minX: -5, maxX: 5, minZ: -3, maxZ: 2.4, wallHeight: 2.4 };
 
@@ -16,6 +19,26 @@ export interface RoomObjects {
   floor: Group;
   bed: Group;
   sofa: Group;
+  floorTop: MeshStandardMaterial; // 地板上面那一面，換地板時換它的貼圖
+  backWall: MeshStandardMaterial; // 後牆朝房間的那一面
+  leftWall: MeshStandardMaterial; // 左牆朝房間的那一面
+}
+
+export const DEFAULT_FLOOR: FloorLook = { pattern: "planks", base: "#e8c89c", accent: "#dfbc8e" };
+const WALL_COLORS = { back: 0xfff0f5, left: 0xffe2ec };
+const FLOOR_SPAN = { w: 10, d: 5.4 };
+const BACK_WALL = { w: 10.3, h: 2.4 };
+const LEFT_WALL = { w: 5.4, h: 2.4 };
+
+// 長方體的 6 個面用不同材質：只有朝房間的那一面會貼壁紙。faceIndex：0 = +x、4 = +z、2 = +y。
+function faceBox(w: number, h: number, d: number, side: Material, face: Material, faceIndex: number, x: number, y: number, z: number): Mesh {
+  const mats = [side, side, side, side, side, side];
+  mats[faceIndex] = face;
+  const m = new Mesh(new BoxGeometry(w, h, d), mats);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
 }
 
 function box(w: number, h: number, d: number, color: number, x: number, y: number, z: number, rough = 0.7): Mesh {
@@ -30,21 +53,23 @@ export function createRoom(): RoomObjects {
   const group = new Group();
   group.name = "room";
 
-  // 地板：兩種木色交錯的長條地板
+  // 地板：一整塊，上面貼地板花紋（預設是兩種木色交錯的長條地板）
   const floor = new Group();
   floor.name = "floor";
   floor.userData.kind = "floor";
-  for (let i = 0; i < 10; i++) {
-    const plank = box(0.98, 0.05, 5.4, i % 2 ? 0xe8c89c : 0xdfbc8e, ROOM_SIZE.minX + 0.5 + i, -0.025, -0.3, 0.8);
-    plank.castShadow = false;
-    floor.add(plank);
-  }
+  const floorSide = new MeshStandardMaterial({ color: 0xcfa878, roughness: 0.9 });
+  const floorTop = new MeshStandardMaterial({ color: 0xe3c295, roughness: 0.8 });
+  const slab = faceBox(FLOOR_SPAN.w, 0.05, FLOOR_SPAN.d, floorSide, floorTop, 2, 0, -0.025, -0.3);
+  slab.castShadow = false;
+  floor.add(slab);
   group.add(floor);
 
   // 牆：後牆與左牆，從右前方看進來是房間的轉角
-  const wallColor = 0xfff0f5;
-  group.add(box(10.3, ROOM_SIZE.wallHeight, 0.15, wallColor, 0, ROOM_SIZE.wallHeight / 2, ROOM_SIZE.minZ - 0.075, 0.95));
-  group.add(box(0.15, ROOM_SIZE.wallHeight, 5.4, 0xffe2ec, ROOM_SIZE.minX - 0.075, ROOM_SIZE.wallHeight / 2, -0.3, 0.95));
+  const backWall = new MeshStandardMaterial({ color: WALL_COLORS.back, roughness: 0.95 });
+  const leftWall = new MeshStandardMaterial({ color: WALL_COLORS.left, roughness: 0.95 });
+  const wallSide = new MeshStandardMaterial({ color: 0xf6e4ea, roughness: 0.95 });
+  group.add(faceBox(BACK_WALL.w, BACK_WALL.h, 0.15, wallSide, backWall, 4, 0, ROOM_SIZE.wallHeight / 2, ROOM_SIZE.minZ - 0.075));
+  group.add(faceBox(0.15, LEFT_WALL.h, LEFT_WALL.w, wallSide, leftWall, 0, ROOM_SIZE.minX - 0.075, ROOM_SIZE.wallHeight / 2, -0.3));
   group.add(box(10.3, 0.18, 0.1, 0xffffff, 0, 0.09, ROOM_SIZE.minZ + 0.05)); // 踢腳板
   group.add(box(0.1, 0.18, 5.4, 0xffffff, ROOM_SIZE.minX + 0.05, 0.09, -0.3));
 
@@ -94,7 +119,30 @@ export function createRoom(): RoomObjects {
   }
   group.add(sofa);
 
-  return { group, floor, bed, sofa };
+  return { group, floor, bed, sofa, floorTop, backWall, leftWall };
+}
+
+function swapMap(mat: MeshStandardMaterial, map: MeshStandardMaterial["map"], color: number): void {
+  mat.map?.dispose();
+  mat.map = map;
+  mat.color.setHex(color);
+  mat.needsUpdate = true;
+}
+
+// 換壁紙：look 為 undefined 就回到原本的粉紅牆。只能在瀏覽器執行（要畫圖）。
+export function applyWallpaper(room: RoomObjects, look: WallpaperLook | undefined): void {
+  if (!look) {
+    swapMap(room.backWall, null, WALL_COLORS.back);
+    swapMap(room.leftWall, null, WALL_COLORS.left);
+    return;
+  }
+  swapMap(room.backWall, wallpaperTexture(look, BACK_WALL.w, BACK_WALL.h), 0xffffff);
+  swapMap(room.leftWall, wallpaperTexture(look, LEFT_WALL.w, LEFT_WALL.h), 0xffffff);
+}
+
+// 換地板：look 為 undefined 就回到預設的木地板。
+export function applyFloor(room: RoomObjects, look: FloorLook | undefined): void {
+  swapMap(room.floorTop, floorTexture(look ?? DEFAULT_FLOOR, FLOOR_SPAN.w, FLOOR_SPAN.d), 0xffffff);
 }
 
 export function disposeObject(root: Object3D): void {

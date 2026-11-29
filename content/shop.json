@@ -1,17 +1,2758 @@
 {
-  "_schema": "商店商品。每個 category 須有 20 項（GDD 第 2 節）。欄位：id、name、price、model3d（3D 模型路徑）、coversChest（3D 人物胸部是否需衣物遮蔽）。",
-  "_note": "共 11 類（GDD 3.3）。首飾為一個類別，共 20 項，每項的 style 欄位標註 headwear（頭飾）、earring（耳環）、ring（戒指）或 necklace（項鏈）。",
+  "_schema": "商店商品（由 tools/generate-shop.mjs 產生，請改產生器而不是手改這個檔）。每個 category 剛好 20 項。欄位：id、name、basePrice（調整前）、price（= basePrice + 5）、look（3D 外觀參數，型別見 src/shop/catalog.ts）、coversChest（上衣一定要蓋住胸口）、coversHips（褲子與裙子一定要蓋住髖部）。",
+  "_note": "共 11 類（GDD 3.3）。首飾是一個類別共 20 項，style 欄位為 headwear（頭飾）、earring（耳環）、ring（戒指）或 necklace（項鍊）。基礎價是暫定值，每類 20 項分 5 個價位。",
   "categories": [
-    { "id": "hair", "name": "髮型", "items": [] },
-    { "id": "glasses", "name": "眼鏡", "items": [] },
-    { "id": "top", "name": "上衣", "items": [] },
-    { "id": "pants", "name": "褲子（含短褲）", "items": [] },
-    { "id": "skirt", "name": "裙子", "items": [] },
-    { "id": "shoes", "name": "鞋子（含長靴、拖鞋、高跟鞋）", "items": [] },
-    { "id": "jewelry", "name": "首飾", "styles": ["headwear", "earring", "ring", "necklace"], "items": [] },
-    { "id": "furniture", "name": "家具", "items": [] },
-    { "id": "wallpaper", "name": "壁紙", "items": [] },
-    { "id": "floor", "name": "地板", "items": [] },
-    { "id": "pet", "name": "寵物", "items": [] }
+    {
+      "id": "hair",
+      "name": "髮型",
+      "items": [
+        {
+          "id": "hair-01",
+          "name": "栗色長直髮",
+          "basePrice": 5,
+          "price": 10,
+          "look": {
+            "shape": "long",
+            "color": "#7a4a2f",
+            "tie": "#ff8fb1"
+          }
+        },
+        {
+          "id": "hair-02",
+          "name": "黑色雙馬尾",
+          "basePrice": 5,
+          "price": 10,
+          "look": {
+            "shape": "twin",
+            "color": "#2a2433",
+            "tie": "#ffd36b"
+          }
+        },
+        {
+          "id": "hair-03",
+          "name": "焦糖色丸子頭",
+          "basePrice": 5,
+          "price": 10,
+          "look": {
+            "shape": "bun",
+            "color": "#c98a4b",
+            "tie": "#7fd6c2"
+          }
+        },
+        {
+          "id": "hair-04",
+          "name": "金色鮑伯頭",
+          "basePrice": 5,
+          "price": 10,
+          "look": {
+            "shape": "bob",
+            "color": "#f0c868",
+            "tie": "#a88bf0"
+          }
+        },
+        {
+          "id": "hair-05",
+          "name": "咖啡色高馬尾",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "shape": "ponytail",
+            "color": "#5a3a28",
+            "tie": "#ff9a5a"
+          }
+        },
+        {
+          "id": "hair-06",
+          "name": "栗色麻花辮",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "shape": "braid",
+            "color": "#7a4a2f",
+            "tie": "#ff8fb1"
+          }
+        },
+        {
+          "id": "hair-07",
+          "name": "黑色捲捲髮",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "shape": "curly",
+            "color": "#2a2433",
+            "tie": "#ffd36b"
+          }
+        },
+        {
+          "id": "hair-08",
+          "name": "焦糖色側邊馬尾",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "shape": "sidePony",
+            "color": "#c98a4b",
+            "tie": "#7fd6c2"
+          }
+        },
+        {
+          "id": "hair-09",
+          "name": "金色俏皮短髮",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "shape": "pixie",
+            "color": "#f0c868",
+            "tie": "#a88bf0"
+          }
+        },
+        {
+          "id": "hair-10",
+          "name": "咖啡色雙丸子頭",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "shape": "twinBuns",
+            "color": "#5a3a28",
+            "tie": "#ff9a5a"
+          }
+        },
+        {
+          "id": "hair-11",
+          "name": "粉紅色長直髮",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "shape": "long",
+            "color": "#f6a5c4",
+            "tie": "#7fd6c2"
+          }
+        },
+        {
+          "id": "hair-12",
+          "name": "薰衣草色雙馬尾",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "shape": "twin",
+            "color": "#c9b8ec",
+            "tie": "#a88bf0"
+          }
+        },
+        {
+          "id": "hair-13",
+          "name": "薄荷色丸子頭",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "shape": "bun",
+            "color": "#8fe0c8",
+            "tie": "#ff9a5a"
+          }
+        },
+        {
+          "id": "hair-14",
+          "name": "天空藍鮑伯頭",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "shape": "bob",
+            "color": "#8ecbff",
+            "tie": "#ff8fb1"
+          }
+        },
+        {
+          "id": "hair-15",
+          "name": "蜜桃色高馬尾",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "shape": "ponytail",
+            "color": "#ffb59a",
+            "tie": "#ffd36b"
+          }
+        },
+        {
+          "id": "hair-16",
+          "name": "銀白色麻花辮",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "shape": "braid",
+            "color": "#e8e8f4",
+            "tie": "#7fd6c2"
+          }
+        },
+        {
+          "id": "hair-17",
+          "name": "粉紅色捲捲髮",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "shape": "curly",
+            "color": "#f6a5c4",
+            "tie": "#a88bf0"
+          }
+        },
+        {
+          "id": "hair-18",
+          "name": "薰衣草色側邊馬尾",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "shape": "sidePony",
+            "color": "#c9b8ec",
+            "tie": "#ff9a5a"
+          }
+        },
+        {
+          "id": "hair-19",
+          "name": "薄荷色俏皮短髮",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "shape": "pixie",
+            "color": "#8fe0c8",
+            "tie": "#ff8fb1"
+          }
+        },
+        {
+          "id": "hair-20",
+          "name": "天空藍雙丸子頭",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "shape": "twinBuns",
+            "color": "#8ecbff",
+            "tie": "#ffd36b"
+          }
+        }
+      ]
+    },
+    {
+      "id": "glasses",
+      "name": "眼鏡",
+      "items": [
+        {
+          "id": "glasses-01",
+          "name": "黑框圓眼鏡",
+          "basePrice": 5,
+          "price": 10,
+          "look": {
+            "shape": "round",
+            "frame": "#3b2f4a",
+            "lens": "#dff3ff",
+            "lensOpacity": 0.3
+          }
+        },
+        {
+          "id": "glasses-02",
+          "name": "黑框方眼鏡",
+          "basePrice": 5,
+          "price": 10,
+          "look": {
+            "shape": "square",
+            "frame": "#3b2f4a",
+            "lens": "#dff3ff",
+            "lensOpacity": 0.3
+          }
+        },
+        {
+          "id": "glasses-03",
+          "name": "棕框橢圓眼鏡",
+          "basePrice": 5,
+          "price": 10,
+          "look": {
+            "shape": "oval",
+            "frame": "#8a5a3c",
+            "lens": "#dff3ff",
+            "lensOpacity": 0.3
+          }
+        },
+        {
+          "id": "glasses-04",
+          "name": "粉紅圓眼鏡",
+          "basePrice": 5,
+          "price": 10,
+          "look": {
+            "shape": "round",
+            "frame": "#ff8fb1",
+            "lens": "#dff3ff",
+            "lensOpacity": 0.3
+          }
+        },
+        {
+          "id": "glasses-05",
+          "name": "藍框方眼鏡",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "shape": "square",
+            "frame": "#5aa9e6",
+            "lens": "#dff3ff",
+            "lensOpacity": 0.3
+          }
+        },
+        {
+          "id": "glasses-06",
+          "name": "紅色貓眼眼鏡",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "shape": "cat",
+            "frame": "#e0556b",
+            "lens": "#dff3ff",
+            "lensOpacity": 0.3
+          }
+        },
+        {
+          "id": "glasses-07",
+          "name": "粉紅愛心眼鏡",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "shape": "heart",
+            "frame": "#ff6fa0",
+            "lens": "#ffd6e5",
+            "lensOpacity": 0.45
+          }
+        },
+        {
+          "id": "glasses-08",
+          "name": "黃色星星眼鏡",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "shape": "star",
+            "frame": "#ffc531",
+            "lens": "#fff3c4",
+            "lensOpacity": 0.45
+          }
+        },
+        {
+          "id": "glasses-09",
+          "name": "紫色橢圓眼鏡",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "shape": "oval",
+            "frame": "#a88bf0",
+            "lens": "#dff3ff",
+            "lensOpacity": 0.3
+          }
+        },
+        {
+          "id": "glasses-10",
+          "name": "金色貓眼眼鏡",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "shape": "cat",
+            "frame": "#d9a526",
+            "lens": "#dff3ff",
+            "lensOpacity": 0.3
+          }
+        },
+        {
+          "id": "glasses-11",
+          "name": "薄荷圓眼鏡",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "shape": "round",
+            "frame": "#5fcf9b",
+            "lens": "#dff3ff",
+            "lensOpacity": 0.3
+          }
+        },
+        {
+          "id": "glasses-12",
+          "name": "黑色太陽眼鏡",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "shape": "sun",
+            "frame": "#2a2433",
+            "lens": "#2a2433",
+            "lensOpacity": 0.85
+          }
+        },
+        {
+          "id": "glasses-13",
+          "name": "紅色愛心眼鏡",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "shape": "heart",
+            "frame": "#ef4f6f",
+            "lens": "#ffd0d8",
+            "lensOpacity": 0.45
+          }
+        },
+        {
+          "id": "glasses-14",
+          "name": "藍色星星眼鏡",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "shape": "star",
+            "frame": "#4f9be8",
+            "lens": "#d4ebff",
+            "lensOpacity": 0.45
+          }
+        },
+        {
+          "id": "glasses-15",
+          "name": "粉紅方眼鏡",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "shape": "square",
+            "frame": "#ff9ec0",
+            "lens": "#dff3ff",
+            "lensOpacity": 0.3
+          }
+        },
+        {
+          "id": "glasses-16",
+          "name": "粉紅太陽眼鏡",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "shape": "sun",
+            "frame": "#ff8fb1",
+            "lens": "#7a3b57",
+            "lensOpacity": 0.8
+          }
+        },
+        {
+          "id": "glasses-17",
+          "name": "金框圓眼鏡",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "shape": "round",
+            "frame": "#d9a526",
+            "lens": "#dff3ff",
+            "lensOpacity": 0.3
+          }
+        },
+        {
+          "id": "glasses-18",
+          "name": "紫色貓眼眼鏡",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "shape": "cat",
+            "frame": "#a88bf0",
+            "lens": "#dff3ff",
+            "lensOpacity": 0.3
+          }
+        },
+        {
+          "id": "glasses-19",
+          "name": "紫色愛心眼鏡",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "shape": "heart",
+            "frame": "#a88bf0",
+            "lens": "#e6dcff",
+            "lensOpacity": 0.45
+          }
+        },
+        {
+          "id": "glasses-20",
+          "name": "粉紅星星眼鏡",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "shape": "star",
+            "frame": "#ff8fb1",
+            "lens": "#ffd6e5",
+            "lensOpacity": 0.45
+          }
+        }
+      ]
+    },
+    {
+      "id": "top",
+      "name": "上衣",
+      "items": [
+        {
+          "id": "top-01",
+          "name": "白色T恤",
+          "basePrice": 5,
+          "price": 10,
+          "coversChest": true,
+          "look": {
+            "style": "tee",
+            "color": "#ffffff",
+            "trim": "#ff8fb1",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "top-02",
+          "name": "粉紅T恤",
+          "basePrice": 5,
+          "price": 10,
+          "coversChest": true,
+          "look": {
+            "style": "tee",
+            "color": "#ff9ec0",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "top-03",
+          "name": "黃色背心",
+          "basePrice": 5,
+          "price": 10,
+          "coversChest": true,
+          "look": {
+            "style": "tank",
+            "color": "#ffe28a",
+            "trim": "#ff9a5a",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "top-04",
+          "name": "天藍長袖上衣",
+          "basePrice": 5,
+          "price": 10,
+          "coversChest": true,
+          "look": {
+            "style": "long",
+            "color": "#9fd4ff",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "top-05",
+          "name": "星星T恤",
+          "basePrice": 10,
+          "price": 15,
+          "coversChest": true,
+          "look": {
+            "style": "tee",
+            "color": "#ffffff",
+            "trim": "#ff8fb1",
+            "pattern": "stars",
+            "patternColor": "#ff6fa0"
+          }
+        },
+        {
+          "id": "top-06",
+          "name": "粉紅泡泡袖上衣",
+          "basePrice": 10,
+          "price": 15,
+          "coversChest": true,
+          "look": {
+            "style": "puff",
+            "color": "#ff9ec0",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "top-07",
+          "name": "星星背心",
+          "basePrice": 10,
+          "price": 15,
+          "coversChest": true,
+          "look": {
+            "style": "tank",
+            "color": "#7fd6e8",
+            "trim": "#ffffff",
+            "pattern": "stars",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "top-08",
+          "name": "藍白條紋長袖",
+          "basePrice": 10,
+          "price": 15,
+          "coversChest": true,
+          "look": {
+            "style": "long",
+            "color": "#ffffff",
+            "trim": "#5aa9e6",
+            "pattern": "stripe",
+            "patternColor": "#5aa9e6"
+          }
+        },
+        {
+          "id": "top-09",
+          "name": "白色蝴蝶結襯衫",
+          "basePrice": 15,
+          "price": 20,
+          "coversChest": true,
+          "look": {
+            "style": "blouse",
+            "color": "#ffffff",
+            "trim": "#ff8fb1",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "top-10",
+          "name": "薄荷連帽衣",
+          "basePrice": 15,
+          "price": 20,
+          "coversChest": true,
+          "look": {
+            "style": "hoodie",
+            "color": "#9be8c5",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "top-11",
+          "name": "淡黃開襟外套",
+          "basePrice": 15,
+          "price": 20,
+          "coversChest": true,
+          "look": {
+            "style": "cardigan",
+            "color": "#ffe28a",
+            "trim": "#ffa6c1",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "top-12",
+          "name": "紫色荷葉邊上衣",
+          "basePrice": 15,
+          "price": 20,
+          "coversChest": true,
+          "look": {
+            "style": "ruffle",
+            "color": "#c9b3f6",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "top-13",
+          "name": "橘點泡泡袖上衣",
+          "basePrice": 20,
+          "price": 25,
+          "coversChest": true,
+          "look": {
+            "style": "puff",
+            "color": "#ffe28a",
+            "trim": "#ff8a65",
+            "pattern": "dots",
+            "patternColor": "#ff8a65"
+          }
+        },
+        {
+          "id": "top-14",
+          "name": "粉紅條紋T恤",
+          "basePrice": 20,
+          "price": 25,
+          "coversChest": true,
+          "look": {
+            "style": "tee",
+            "color": "#ffffff",
+            "trim": "#ff6fa0",
+            "pattern": "stripe",
+            "patternColor": "#ff6fa0"
+          }
+        },
+        {
+          "id": "top-15",
+          "name": "粉紅連帽衣",
+          "basePrice": 20,
+          "price": 25,
+          "coversChest": true,
+          "look": {
+            "style": "hoodie",
+            "color": "#ffa6c9",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "top-16",
+          "name": "藍色圓點長袖",
+          "basePrice": 20,
+          "price": 25,
+          "coversChest": true,
+          "look": {
+            "style": "long",
+            "color": "#b8e3ff",
+            "trim": "#5aa9e6",
+            "pattern": "dots",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "top-17",
+          "name": "藍色領結襯衫",
+          "basePrice": 25,
+          "price": 30,
+          "coversChest": true,
+          "look": {
+            "style": "blouse",
+            "color": "#cfe8ff",
+            "trim": "#5aa9e6",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "top-18",
+          "name": "紫色開襟外套",
+          "basePrice": 25,
+          "price": 30,
+          "coversChest": true,
+          "look": {
+            "style": "cardigan",
+            "color": "#cdb8f7",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "top-19",
+          "name": "粉紅荷葉邊上衣",
+          "basePrice": 25,
+          "price": 30,
+          "coversChest": true,
+          "look": {
+            "style": "ruffle",
+            "color": "#ff8fb1",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "top-20",
+          "name": "紫色星星泡泡袖",
+          "basePrice": 25,
+          "price": 30,
+          "coversChest": true,
+          "look": {
+            "style": "puff",
+            "color": "#b9a6f2",
+            "trim": "#ffe28a",
+            "pattern": "stars",
+            "patternColor": "#ffe28a"
+          }
+        }
+      ]
+    },
+    {
+      "id": "pants",
+      "name": "褲子（含短褲）",
+      "items": [
+        {
+          "id": "pants-01",
+          "name": "藍色長褲",
+          "basePrice": 5,
+          "price": 10,
+          "coversHips": true,
+          "look": {
+            "length": "long",
+            "color": "#5aa9e6",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "pants-02",
+          "name": "粉紅長褲",
+          "basePrice": 5,
+          "price": 10,
+          "coversHips": true,
+          "look": {
+            "length": "long",
+            "color": "#ff9ec0",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "pants-03",
+          "name": "黃色短褲",
+          "basePrice": 5,
+          "price": 10,
+          "coversHips": true,
+          "look": {
+            "length": "shorts",
+            "color": "#ffd36b",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "pants-04",
+          "name": "天藍短褲",
+          "basePrice": 5,
+          "price": 10,
+          "coversHips": true,
+          "look": {
+            "length": "shorts",
+            "color": "#6bb8ff",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "pants-05",
+          "name": "綠色五分褲",
+          "basePrice": 10,
+          "price": 15,
+          "coversHips": true,
+          "look": {
+            "length": "bermuda",
+            "color": "#6fd3a6",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "pants-06",
+          "name": "紫色七分褲",
+          "basePrice": 10,
+          "price": 15,
+          "coversHips": true,
+          "look": {
+            "length": "capri",
+            "color": "#b79cf2",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "pants-07",
+          "name": "藍白條紋長褲",
+          "basePrice": 10,
+          "price": 15,
+          "coversHips": true,
+          "look": {
+            "length": "long",
+            "color": "#ffffff",
+            "trim": "#5aa9e6",
+            "pattern": "stripe",
+            "patternColor": "#5aa9e6"
+          }
+        },
+        {
+          "id": "pants-08",
+          "name": "粉紅圓點短褲",
+          "basePrice": 10,
+          "price": 15,
+          "coversHips": true,
+          "look": {
+            "length": "shorts",
+            "color": "#ff9ec0",
+            "trim": "#ffffff",
+            "pattern": "dots",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "pants-09",
+          "name": "粉紅南瓜褲",
+          "basePrice": 15,
+          "price": 20,
+          "coversHips": true,
+          "look": {
+            "length": "bloomers",
+            "color": "#ff9ec0",
+            "trim": "#ff6fa0",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "pants-10",
+          "name": "珊瑚七分褲",
+          "basePrice": 15,
+          "price": 20,
+          "coversHips": true,
+          "look": {
+            "length": "capri",
+            "color": "#ff8fb1",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "pants-11",
+          "name": "薄荷長褲",
+          "basePrice": 15,
+          "price": 20,
+          "coversHips": true,
+          "look": {
+            "length": "long",
+            "color": "#8fe0c8",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "pants-12",
+          "name": "粉紅條紋五分褲",
+          "basePrice": 15,
+          "price": 20,
+          "coversHips": true,
+          "look": {
+            "length": "bermuda",
+            "color": "#ffffff",
+            "trim": "#ff6fa0",
+            "pattern": "stripe",
+            "patternColor": "#ff9ec0"
+          }
+        },
+        {
+          "id": "pants-13",
+          "name": "草綠短褲",
+          "basePrice": 20,
+          "price": 25,
+          "coversHips": true,
+          "look": {
+            "length": "shorts",
+            "color": "#7ad37f",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "pants-14",
+          "name": "紫色長褲",
+          "basePrice": 20,
+          "price": 25,
+          "coversHips": true,
+          "look": {
+            "length": "long",
+            "color": "#a88bf0",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "pants-15",
+          "name": "藍色圓點七分褲",
+          "basePrice": 20,
+          "price": 25,
+          "coversHips": true,
+          "look": {
+            "length": "capri",
+            "color": "#6bb8ff",
+            "trim": "#ffffff",
+            "pattern": "dots",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "pants-16",
+          "name": "黃色五分褲",
+          "basePrice": 20,
+          "price": 25,
+          "coversHips": true,
+          "look": {
+            "length": "bermuda",
+            "color": "#ffd36b",
+            "trim": "#ff9a5a",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "pants-17",
+          "name": "紅色短褲",
+          "basePrice": 25,
+          "price": 30,
+          "coversHips": true,
+          "look": {
+            "length": "shorts",
+            "color": "#ef6b6b",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "pants-18",
+          "name": "星星長褲",
+          "basePrice": 25,
+          "price": 30,
+          "coversHips": true,
+          "look": {
+            "length": "long",
+            "color": "#7fa8ff",
+            "trim": "#ffffff",
+            "pattern": "stars",
+            "patternColor": "#ffe28a"
+          }
+        },
+        {
+          "id": "pants-19",
+          "name": "藍色南瓜褲",
+          "basePrice": 25,
+          "price": 30,
+          "coversHips": true,
+          "look": {
+            "length": "bloomers",
+            "color": "#9fd4ff",
+            "trim": "#5aa9e6",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "pants-20",
+          "name": "星星短褲",
+          "basePrice": 25,
+          "price": 30,
+          "coversHips": true,
+          "look": {
+            "length": "shorts",
+            "color": "#b9a6f2",
+            "trim": "#ffffff",
+            "pattern": "stars",
+            "patternColor": "#ffe28a"
+          }
+        }
+      ]
+    },
+    {
+      "id": "skirt",
+      "name": "裙子",
+      "items": [
+        {
+          "id": "skirt-01",
+          "name": "粉紅A字裙",
+          "basePrice": 5,
+          "price": 10,
+          "coversHips": true,
+          "look": {
+            "shape": "aline",
+            "color": "#ff8fb1",
+            "trim": "#ffd36b",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "skirt-02",
+          "name": "黃色短裙",
+          "basePrice": 5,
+          "price": 10,
+          "coversHips": true,
+          "look": {
+            "shape": "mini",
+            "color": "#ffd36b",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "skirt-03",
+          "name": "紫色長裙",
+          "basePrice": 5,
+          "price": 10,
+          "coversHips": true,
+          "look": {
+            "shape": "long",
+            "color": "#a88bf0",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "skirt-04",
+          "name": "粉紅紗裙",
+          "basePrice": 5,
+          "price": 10,
+          "coversHips": true,
+          "look": {
+            "shape": "tutu",
+            "color": "#ffa6c9",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "skirt-05",
+          "name": "天藍百褶裙",
+          "basePrice": 10,
+          "price": 15,
+          "coversHips": true,
+          "look": {
+            "shape": "pleated",
+            "color": "#6bb8ff",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "skirt-06",
+          "name": "薄荷泡泡裙",
+          "basePrice": 10,
+          "price": 15,
+          "coversHips": true,
+          "look": {
+            "shape": "balloon",
+            "color": "#6fd3a6",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "skirt-07",
+          "name": "圓點A字裙",
+          "basePrice": 10,
+          "price": 15,
+          "coversHips": true,
+          "look": {
+            "shape": "aline",
+            "color": "#ffffff",
+            "trim": "#ff8fb1",
+            "pattern": "dots",
+            "patternColor": "#ff8fb1"
+          }
+        },
+        {
+          "id": "skirt-08",
+          "name": "星星短裙",
+          "basePrice": 10,
+          "price": 15,
+          "coversHips": true,
+          "look": {
+            "shape": "mini",
+            "color": "#7fa8ff",
+            "trim": "#ffffff",
+            "pattern": "stars",
+            "patternColor": "#ffe28a"
+          }
+        },
+        {
+          "id": "skirt-09",
+          "name": "藍色長裙",
+          "basePrice": 15,
+          "price": 20,
+          "coversHips": true,
+          "look": {
+            "shape": "long",
+            "color": "#5aa9e6",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "skirt-10",
+          "name": "紫色紗裙",
+          "basePrice": 15,
+          "price": 20,
+          "coversHips": true,
+          "look": {
+            "shape": "tutu",
+            "color": "#c9a6ff",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "skirt-11",
+          "name": "玫瑰百褶裙",
+          "basePrice": 15,
+          "price": 20,
+          "coversHips": true,
+          "look": {
+            "shape": "pleated",
+            "color": "#ff9ec0",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "skirt-12",
+          "name": "黃色荷葉裙",
+          "basePrice": 15,
+          "price": 20,
+          "coversHips": true,
+          "look": {
+            "shape": "ruffle",
+            "color": "#ffe28a",
+            "trim": "#ff9a5a",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "skirt-13",
+          "name": "粉紅泡泡裙",
+          "basePrice": 20,
+          "price": 25,
+          "coversHips": true,
+          "look": {
+            "shape": "balloon",
+            "color": "#ff9ec0",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "skirt-14",
+          "name": "藍白條紋A字裙",
+          "basePrice": 20,
+          "price": 25,
+          "coversHips": true,
+          "look": {
+            "shape": "aline",
+            "color": "#ffffff",
+            "trim": "#5aa9e6",
+            "pattern": "stripe",
+            "patternColor": "#5aa9e6"
+          }
+        },
+        {
+          "id": "skirt-15",
+          "name": "紅色短裙",
+          "basePrice": 20,
+          "price": 25,
+          "coversHips": true,
+          "look": {
+            "shape": "mini",
+            "color": "#ef6b6b",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "skirt-16",
+          "name": "星星長裙",
+          "basePrice": 20,
+          "price": 25,
+          "coversHips": true,
+          "look": {
+            "shape": "long",
+            "color": "#7fa8ff",
+            "trim": "#ffffff",
+            "pattern": "stars",
+            "patternColor": "#ffe28a"
+          }
+        },
+        {
+          "id": "skirt-17",
+          "name": "薄荷紗裙",
+          "basePrice": 25,
+          "price": 30,
+          "coversHips": true,
+          "look": {
+            "shape": "tutu",
+            "color": "#8fe0c8",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "skirt-18",
+          "name": "紫色百褶裙",
+          "basePrice": 25,
+          "price": 30,
+          "coversHips": true,
+          "look": {
+            "shape": "pleated",
+            "color": "#b79cf2",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "skirt-19",
+          "name": "粉紅荷葉裙",
+          "basePrice": 25,
+          "price": 30,
+          "coversHips": true,
+          "look": {
+            "shape": "ruffle",
+            "color": "#ff8fb1",
+            "trim": "#ffffff",
+            "pattern": "none",
+            "patternColor": "#ffffff"
+          }
+        },
+        {
+          "id": "skirt-20",
+          "name": "星星泡泡裙",
+          "basePrice": 25,
+          "price": 30,
+          "coversHips": true,
+          "look": {
+            "shape": "balloon",
+            "color": "#b9a6f2",
+            "trim": "#ffffff",
+            "pattern": "stars",
+            "patternColor": "#ffe28a"
+          }
+        }
+      ]
+    },
+    {
+      "id": "shoes",
+      "name": "鞋子（含長靴、拖鞋、高跟鞋）",
+      "items": [
+        {
+          "id": "shoes-01",
+          "name": "白色運動鞋",
+          "basePrice": 5,
+          "price": 10,
+          "look": {
+            "type": "sneaker",
+            "color": "#ffffff",
+            "sole": "#ffb3c9",
+            "trim": "#ff8fb1"
+          }
+        },
+        {
+          "id": "shoes-02",
+          "name": "粉紅娃娃鞋",
+          "basePrice": 5,
+          "price": 10,
+          "look": {
+            "type": "flat",
+            "color": "#ff9ec0",
+            "sole": "#ffffff",
+            "trim": "#ffffff"
+          }
+        },
+        {
+          "id": "shoes-03",
+          "name": "藍色拖鞋",
+          "basePrice": 5,
+          "price": 10,
+          "look": {
+            "type": "slipper",
+            "color": "#8ecbff",
+            "sole": "#ffffff",
+            "trim": "#ffffff"
+          }
+        },
+        {
+          "id": "shoes-04",
+          "name": "黃色涼鞋",
+          "basePrice": 5,
+          "price": 10,
+          "look": {
+            "type": "sandal",
+            "color": "#ffd36b",
+            "sole": "#ffffff",
+            "trim": "#ff9a5a"
+          }
+        },
+        {
+          "id": "shoes-05",
+          "name": "粉紅運動鞋",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "type": "sneaker",
+            "color": "#ff9ec0",
+            "sole": "#ffffff",
+            "trim": "#ffffff"
+          }
+        },
+        {
+          "id": "shoes-06",
+          "name": "紅色娃娃鞋",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "type": "flat",
+            "color": "#ef6b6b",
+            "sole": "#ffffff",
+            "trim": "#ffd36b"
+          }
+        },
+        {
+          "id": "shoes-07",
+          "name": "粉紅絨毛拖鞋",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "type": "slipper",
+            "color": "#ffb3c9",
+            "sole": "#ffffff",
+            "trim": "#ff8fb1"
+          }
+        },
+        {
+          "id": "shoes-08",
+          "name": "棕色短靴",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "type": "ankleBoot",
+            "color": "#a8683f",
+            "sole": "#5a3a28",
+            "trim": "#ffd36b"
+          }
+        },
+        {
+          "id": "shoes-09",
+          "name": "藍色運動鞋",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "type": "sneaker",
+            "color": "#6bb8ff",
+            "sole": "#ffffff",
+            "trim": "#ffffff"
+          }
+        },
+        {
+          "id": "shoes-10",
+          "name": "紫色娃娃鞋",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "type": "flat",
+            "color": "#a88bf0",
+            "sole": "#ffffff",
+            "trim": "#ffffff"
+          }
+        },
+        {
+          "id": "shoes-11",
+          "name": "黃色小鴨拖鞋",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "type": "slipper",
+            "color": "#ffe28a",
+            "sole": "#ffffff",
+            "trim": "#ff9a5a"
+          }
+        },
+        {
+          "id": "shoes-12",
+          "name": "紅色長靴",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "type": "longBoot",
+            "color": "#ef6b6b",
+            "sole": "#ffffff",
+            "trim": "#ffd36b"
+          }
+        },
+        {
+          "id": "shoes-13",
+          "name": "薄荷厚底鞋",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "type": "platform",
+            "color": "#8fe0c8",
+            "sole": "#ffffff",
+            "trim": "#ffffff"
+          }
+        },
+        {
+          "id": "shoes-14",
+          "name": "粉紅高跟鞋",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "type": "heel",
+            "color": "#ff8fb1",
+            "sole": "#ff6fa0",
+            "trim": "#ffd36b"
+          }
+        },
+        {
+          "id": "shoes-15",
+          "name": "白色長靴",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "type": "longBoot",
+            "color": "#ffffff",
+            "sole": "#ffb3c9",
+            "trim": "#ff8fb1"
+          }
+        },
+        {
+          "id": "shoes-16",
+          "name": "粉紅短靴",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "type": "ankleBoot",
+            "color": "#ff9ec0",
+            "sole": "#ffffff",
+            "trim": "#ffffff"
+          }
+        },
+        {
+          "id": "shoes-17",
+          "name": "紫色高跟鞋",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "type": "heel",
+            "color": "#a88bf0",
+            "sole": "#7a58c4",
+            "trim": "#ffe28a"
+          }
+        },
+        {
+          "id": "shoes-18",
+          "name": "藍色長靴",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "type": "longBoot",
+            "color": "#5aa9e6",
+            "sole": "#ffffff",
+            "trim": "#ffffff"
+          }
+        },
+        {
+          "id": "shoes-19",
+          "name": "紫色厚底鞋",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "type": "platform",
+            "color": "#c9a6ff",
+            "sole": "#ffffff",
+            "trim": "#ff8fb1"
+          }
+        },
+        {
+          "id": "shoes-20",
+          "name": "紅色高跟鞋",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "type": "heel",
+            "color": "#e0405a",
+            "sole": "#a8203a",
+            "trim": "#ffd36b"
+          }
+        }
+      ]
+    },
+    {
+      "id": "jewelry",
+      "name": "首飾",
+      "styles": [
+        "headwear",
+        "earring",
+        "ring",
+        "necklace"
+      ],
+      "items": [
+        {
+          "id": "jewelry-01",
+          "name": "珍珠耳環",
+          "basePrice": 5,
+          "price": 10,
+          "look": {
+            "style": "earring",
+            "kind": "pearl",
+            "color": "#fff6ee",
+            "gem": "#fff6ee"
+          }
+        },
+        {
+          "id": "jewelry-02",
+          "name": "金色戒指",
+          "basePrice": 5,
+          "price": 10,
+          "look": {
+            "style": "ring",
+            "kind": "band",
+            "color": "#f5c542",
+            "gem": "#f5c542"
+          }
+        },
+        {
+          "id": "jewelry-03",
+          "name": "蝴蝶結髮箍",
+          "basePrice": 5,
+          "price": 10,
+          "look": {
+            "style": "headwear",
+            "kind": "bowBand",
+            "color": "#ff8fb1",
+            "gem": "#ffd36b"
+          }
+        },
+        {
+          "id": "jewelry-04",
+          "name": "珍珠項鍊",
+          "basePrice": 5,
+          "price": 10,
+          "look": {
+            "style": "necklace",
+            "kind": "pearl",
+            "color": "#fff6ee",
+            "gem": "#ffd36b"
+          }
+        },
+        {
+          "id": "jewelry-05",
+          "name": "圈圈耳環",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "style": "earring",
+            "kind": "hoop",
+            "color": "#f5c542",
+            "gem": "#f5c542"
+          }
+        },
+        {
+          "id": "jewelry-06",
+          "name": "愛心戒指",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "style": "ring",
+            "kind": "heart",
+            "color": "#ff8fb1",
+            "gem": "#ff6fa0"
+          }
+        },
+        {
+          "id": "jewelry-07",
+          "name": "貓耳髮箍",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "style": "headwear",
+            "kind": "catEars",
+            "color": "#ffb3c9",
+            "gem": "#ff8fb1"
+          }
+        },
+        {
+          "id": "jewelry-08",
+          "name": "彩珠項鍊",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "style": "necklace",
+            "kind": "beads",
+            "color": "#ff8fb1",
+            "gem": "#7fd6e8"
+          }
+        },
+        {
+          "id": "jewelry-09",
+          "name": "愛心耳環",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "style": "earring",
+            "kind": "heartDrop",
+            "color": "#ff6fa0",
+            "gem": "#ffd36b"
+          }
+        },
+        {
+          "id": "jewelry-10",
+          "name": "花朵戒指",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "style": "ring",
+            "kind": "flower",
+            "color": "#ffd36b",
+            "gem": "#ff8fb1"
+          }
+        },
+        {
+          "id": "jewelry-11",
+          "name": "星星髮夾",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "style": "headwear",
+            "kind": "starClip",
+            "color": "#ffd36b",
+            "gem": "#fff3c4"
+          }
+        },
+        {
+          "id": "jewelry-12",
+          "name": "愛心項鍊",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "style": "necklace",
+            "kind": "heartPendant",
+            "color": "#f5c542",
+            "gem": "#ff6fa0"
+          }
+        },
+        {
+          "id": "jewelry-13",
+          "name": "星星耳環",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "style": "earring",
+            "kind": "starDrop",
+            "color": "#f5c542",
+            "gem": "#fff3c4"
+          }
+        },
+        {
+          "id": "jewelry-14",
+          "name": "星星戒指",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "style": "ring",
+            "kind": "star",
+            "color": "#f5c542",
+            "gem": "#7fd6e8"
+          }
+        },
+        {
+          "id": "jewelry-15",
+          "name": "花環",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "style": "headwear",
+            "kind": "flowerCrown",
+            "color": "#7ad37f",
+            "gem": "#ff8fb1"
+          }
+        },
+        {
+          "id": "jewelry-16",
+          "name": "星星項鍊",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "style": "necklace",
+            "kind": "starPendant",
+            "color": "#f5c542",
+            "gem": "#fff3c4"
+          }
+        },
+        {
+          "id": "jewelry-17",
+          "name": "花朵耳環",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "style": "earring",
+            "kind": "flower",
+            "color": "#ff9ec0",
+            "gem": "#ffd36b"
+          }
+        },
+        {
+          "id": "jewelry-18",
+          "name": "寶石戒指",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "style": "ring",
+            "kind": "gem",
+            "color": "#f5c542",
+            "gem": "#6bb8ff"
+          }
+        },
+        {
+          "id": "jewelry-19",
+          "name": "閃亮小皇冠",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "style": "headwear",
+            "kind": "crown",
+            "color": "#f5c542",
+            "gem": "#ff6fa0"
+          }
+        },
+        {
+          "id": "jewelry-20",
+          "name": "金色項鍊",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "style": "necklace",
+            "kind": "chain",
+            "color": "#f5c542",
+            "gem": "#6bb8ff"
+          }
+        }
+      ]
+    },
+    {
+      "id": "furniture",
+      "name": "家具",
+      "items": [
+        {
+          "id": "furniture-01",
+          "name": "玩具箱",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "kind": "toyChest",
+            "slot": "back-mid",
+            "color": "#ffb3c9",
+            "accent": "#ffd36b"
+          }
+        },
+        {
+          "id": "furniture-02",
+          "name": "盆栽",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "kind": "plant",
+            "slot": "edge",
+            "color": "#7ad37f",
+            "accent": "#ff9a5a"
+          }
+        },
+        {
+          "id": "furniture-03",
+          "name": "小長凳",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "kind": "bench",
+            "slot": "back-mid",
+            "color": "#d9a066",
+            "accent": "#ff8fb1"
+          }
+        },
+        {
+          "id": "furniture-04",
+          "name": "落地燈",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "kind": "floorLamp",
+            "slot": "edge",
+            "color": "#ffe28a",
+            "accent": "#8a6a4a"
+          }
+        },
+        {
+          "id": "furniture-05",
+          "name": "矮書架",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "kind": "lowShelf",
+            "slot": "back-mid",
+            "color": "#e8c89c",
+            "accent": "#ff8fb1"
+          }
+        },
+        {
+          "id": "furniture-06",
+          "name": "地球儀",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "kind": "globe",
+            "slot": "edge",
+            "color": "#6bb8ff",
+            "accent": "#d9a066"
+          }
+        },
+        {
+          "id": "furniture-07",
+          "name": "書桌",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "kind": "desk",
+            "slot": "left-front",
+            "color": "#e8c89c",
+            "accent": "#ff8fb1"
+          }
+        },
+        {
+          "id": "furniture-08",
+          "name": "書櫃",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "kind": "bookshelf",
+            "slot": "back-left",
+            "color": "#d9a066",
+            "accent": "#ff8fb1"
+          }
+        },
+        {
+          "id": "furniture-09",
+          "name": "玩具鋼琴",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "kind": "toyPiano",
+            "slot": "back-mid",
+            "color": "#ffffff",
+            "accent": "#ff8fb1"
+          }
+        },
+        {
+          "id": "furniture-10",
+          "name": "衣帽架",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "kind": "hatStand",
+            "slot": "edge",
+            "color": "#c98f5a",
+            "accent": "#ff8fb1"
+          }
+        },
+        {
+          "id": "furniture-11",
+          "name": "五斗櫃",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "kind": "dresser",
+            "slot": "back-left",
+            "color": "#9be8c5",
+            "accent": "#ffffff"
+          }
+        },
+        {
+          "id": "furniture-12",
+          "name": "畫架",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "kind": "easel",
+            "slot": "left-front",
+            "color": "#d9a066",
+            "accent": "#ffffff"
+          }
+        },
+        {
+          "id": "furniture-13",
+          "name": "魚缸",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "kind": "fishTank",
+            "slot": "back-mid",
+            "color": "#8ecbff",
+            "accent": "#ffd36b"
+          }
+        },
+        {
+          "id": "furniture-14",
+          "name": "花瓶台",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "kind": "vaseStand",
+            "slot": "edge",
+            "color": "#ffffff",
+            "accent": "#ff8fb1"
+          }
+        },
+        {
+          "id": "furniture-15",
+          "name": "衣櫃",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "kind": "wardrobe",
+            "slot": "back-left",
+            "color": "#ffb3c9",
+            "accent": "#ffd36b"
+          }
+        },
+        {
+          "id": "furniture-16",
+          "name": "遊戲帳篷",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "kind": "playTent",
+            "slot": "left-front",
+            "color": "#ffd36b",
+            "accent": "#ff8fb1"
+          }
+        },
+        {
+          "id": "furniture-17",
+          "name": "梳妝台",
+          "basePrice": 30,
+          "price": 35,
+          "look": {
+            "kind": "dressingTable",
+            "slot": "left-front",
+            "color": "#ffffff",
+            "accent": "#ff8fb1"
+          }
+        },
+        {
+          "id": "furniture-18",
+          "name": "玻璃展示櫃",
+          "basePrice": 30,
+          "price": 35,
+          "look": {
+            "kind": "showcase",
+            "slot": "back-left",
+            "color": "#ffffff",
+            "accent": "#f5c542"
+          }
+        },
+        {
+          "id": "furniture-19",
+          "name": "娃娃屋",
+          "basePrice": 30,
+          "price": 35,
+          "look": {
+            "kind": "dollhouse",
+            "slot": "left-front",
+            "color": "#ffb3c9",
+            "accent": "#a88bf0"
+          }
+        },
+        {
+          "id": "furniture-20",
+          "name": "城堡櫃",
+          "basePrice": 30,
+          "price": 35,
+          "look": {
+            "kind": "castleCupboard",
+            "slot": "back-left",
+            "color": "#c9b8ec",
+            "accent": "#f5c542"
+          }
+        }
+      ]
+    },
+    {
+      "id": "wallpaper",
+      "name": "壁紙",
+      "items": [
+        {
+          "id": "wallpaper-01",
+          "name": "粉紅直條紋壁紙",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "pattern": "stripe",
+            "base": "#ffe1ea",
+            "accent": "#ffffff"
+          }
+        },
+        {
+          "id": "wallpaper-02",
+          "name": "黃色圓點壁紙",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "pattern": "dots",
+            "base": "#fff3c4",
+            "accent": "#ffd36b"
+          }
+        },
+        {
+          "id": "wallpaper-03",
+          "name": "粉紅愛心壁紙",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "pattern": "hearts",
+            "base": "#ffe1ea",
+            "accent": "#ff8fb1"
+          }
+        },
+        {
+          "id": "wallpaper-04",
+          "name": "紫色星星壁紙",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "pattern": "stars",
+            "base": "#dcd6f7",
+            "accent": "#ffe28a"
+          }
+        },
+        {
+          "id": "wallpaper-05",
+          "name": "粉紅格子壁紙",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "pattern": "checks",
+            "base": "#ffeaf0",
+            "accent": "#ffc9d9"
+          }
+        },
+        {
+          "id": "wallpaper-06",
+          "name": "粉紅小花壁紙",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "pattern": "flowers",
+            "base": "#fff0f5",
+            "accent": "#ff9ec0"
+          }
+        },
+        {
+          "id": "wallpaper-07",
+          "name": "天藍雲朵壁紙",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "pattern": "clouds",
+            "base": "#cfe8ff",
+            "accent": "#ffffff"
+          }
+        },
+        {
+          "id": "wallpaper-08",
+          "name": "淡紫菱格壁紙",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "pattern": "diamonds",
+            "base": "#efe5ff",
+            "accent": "#c9b3f6"
+          }
+        },
+        {
+          "id": "wallpaper-09",
+          "name": "天藍波浪壁紙",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "pattern": "waves",
+            "base": "#d4f1ff",
+            "accent": "#8ecbff"
+          }
+        },
+        {
+          "id": "wallpaper-10",
+          "name": "粉紅鋸齒壁紙",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "pattern": "zigzag",
+            "base": "#ffe1ea",
+            "accent": "#ffb3c9"
+          }
+        },
+        {
+          "id": "wallpaper-11",
+          "name": "薄荷直條紋壁紙",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "pattern": "stripe",
+            "base": "#d9f6e8",
+            "accent": "#ffffff"
+          }
+        },
+        {
+          "id": "wallpaper-12",
+          "name": "天藍圓點壁紙",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "pattern": "dots",
+            "base": "#e0f0ff",
+            "accent": "#ffffff"
+          }
+        },
+        {
+          "id": "wallpaper-13",
+          "name": "淡粉愛心壁紙",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "pattern": "hearts",
+            "base": "#fff0f5",
+            "accent": "#f7a8c8"
+          }
+        },
+        {
+          "id": "wallpaper-14",
+          "name": "天藍星星壁紙",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "pattern": "stars",
+            "base": "#cfe8ff",
+            "accent": "#ffffff"
+          }
+        },
+        {
+          "id": "wallpaper-15",
+          "name": "綠色格子壁紙",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "pattern": "checks",
+            "base": "#e6f7ee",
+            "accent": "#bfeed5"
+          }
+        },
+        {
+          "id": "wallpaper-16",
+          "name": "黃綠小花壁紙",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "pattern": "flowers",
+            "base": "#eaf7e0",
+            "accent": "#f5c542"
+          }
+        },
+        {
+          "id": "wallpaper-17",
+          "name": "粉紅雲朵壁紙",
+          "basePrice": 30,
+          "price": 35,
+          "look": {
+            "pattern": "clouds",
+            "base": "#ffe9f0",
+            "accent": "#ffffff"
+          }
+        },
+        {
+          "id": "wallpaper-18",
+          "name": "米黃菱格壁紙",
+          "basePrice": 30,
+          "price": 35,
+          "look": {
+            "pattern": "diamonds",
+            "base": "#fff1c9",
+            "accent": "#ffd36b"
+          }
+        },
+        {
+          "id": "wallpaper-19",
+          "name": "薄荷波浪壁紙",
+          "basePrice": 30,
+          "price": 35,
+          "look": {
+            "pattern": "waves",
+            "base": "#dff7ea",
+            "accent": "#8fe0c8"
+          }
+        },
+        {
+          "id": "wallpaper-20",
+          "name": "鵝黃鋸齒壁紙",
+          "basePrice": 30,
+          "price": 35,
+          "look": {
+            "pattern": "zigzag",
+            "base": "#fff3c4",
+            "accent": "#ffe28a"
+          }
+        }
+      ]
+    },
+    {
+      "id": "floor",
+      "name": "地板",
+      "items": [
+        {
+          "id": "floor-01",
+          "name": "原木木地板",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "pattern": "planks",
+            "base": "#e8c89c",
+            "accent": "#dfbc8e"
+          }
+        },
+        {
+          "id": "floor-02",
+          "name": "粉紅棋盤格地板",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "pattern": "checker",
+            "base": "#ffffff",
+            "accent": "#ffc9d9"
+          }
+        },
+        {
+          "id": "floor-03",
+          "name": "米色方磚地板",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "pattern": "tiles",
+            "base": "#f1e6d8",
+            "accent": "#d9c8b4"
+          }
+        },
+        {
+          "id": "floor-04",
+          "name": "粉紅斜紋地板",
+          "basePrice": 10,
+          "price": 15,
+          "look": {
+            "pattern": "diagonal",
+            "base": "#ffe1ea",
+            "accent": "#ffc9d9"
+          }
+        },
+        {
+          "id": "floor-05",
+          "name": "粉紅毛毯地板",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "pattern": "carpet",
+            "base": "#ffc9d9",
+            "accent": "#ffb3c9"
+          }
+        },
+        {
+          "id": "floor-06",
+          "name": "翠綠草地地板",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "pattern": "grass",
+            "base": "#9fdc8f",
+            "accent": "#86cc76"
+          }
+        },
+        {
+          "id": "floor-07",
+          "name": "鵝黃條紋地板",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "pattern": "stripes",
+            "base": "#fff3c4",
+            "accent": "#ffe28a"
+          }
+        },
+        {
+          "id": "floor-08",
+          "name": "天藍圓點地板",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "pattern": "dots",
+            "base": "#e0f0ff",
+            "accent": "#ffffff"
+          }
+        },
+        {
+          "id": "floor-09",
+          "name": "天藍波浪地板",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "pattern": "wave",
+            "base": "#d4f1ff",
+            "accent": "#8ecbff"
+          }
+        },
+        {
+          "id": "floor-10",
+          "name": "原木拼花木地板",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "pattern": "parquet",
+            "base": "#e8c89c",
+            "accent": "#c98f5a"
+          }
+        },
+        {
+          "id": "floor-11",
+          "name": "深木木地板",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "pattern": "planks",
+            "base": "#c98f5a",
+            "accent": "#b97a48"
+          }
+        },
+        {
+          "id": "floor-12",
+          "name": "薄荷棋盤格地板",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "pattern": "checker",
+            "base": "#ffffff",
+            "accent": "#bfeed5"
+          }
+        },
+        {
+          "id": "floor-13",
+          "name": "天藍方磚地板",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "pattern": "tiles",
+            "base": "#d4f1ff",
+            "accent": "#a9d8f0"
+          }
+        },
+        {
+          "id": "floor-14",
+          "name": "薄荷斜紋地板",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "pattern": "diagonal",
+            "base": "#e6f7ee",
+            "accent": "#bfeed5"
+          }
+        },
+        {
+          "id": "floor-15",
+          "name": "紫色毛毯地板",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "pattern": "carpet",
+            "base": "#d9cdf5",
+            "accent": "#c9b3f6"
+          }
+        },
+        {
+          "id": "floor-16",
+          "name": "嫩綠草地地板",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "pattern": "grass",
+            "base": "#b8e8a0",
+            "accent": "#a0d88c"
+          }
+        },
+        {
+          "id": "floor-17",
+          "name": "天藍條紋地板",
+          "basePrice": 30,
+          "price": 35,
+          "look": {
+            "pattern": "stripes",
+            "base": "#cfe8ff",
+            "accent": "#ffffff"
+          }
+        },
+        {
+          "id": "floor-18",
+          "name": "粉紅圓點地板",
+          "basePrice": 30,
+          "price": 35,
+          "look": {
+            "pattern": "dots",
+            "base": "#ffe1ea",
+            "accent": "#ffffff"
+          }
+        },
+        {
+          "id": "floor-19",
+          "name": "薄荷波浪地板",
+          "basePrice": 30,
+          "price": 35,
+          "look": {
+            "pattern": "wave",
+            "base": "#dff7ea",
+            "accent": "#8fe0c8"
+          }
+        },
+        {
+          "id": "floor-20",
+          "name": "淺木拼花木地板",
+          "basePrice": 30,
+          "price": 35,
+          "look": {
+            "pattern": "parquet",
+            "base": "#f1dcc0",
+            "accent": "#d9a066"
+          }
+        }
+      ]
+    },
+    {
+      "id": "pet",
+      "name": "寵物",
+      "items": [
+        {
+          "id": "pet-01",
+          "name": "黃色小雞",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "kind": "chick",
+            "color": "#ffe066",
+            "accent": "#ff9a3c"
+          }
+        },
+        {
+          "id": "pet-02",
+          "name": "白色小鴨",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "kind": "duck",
+            "color": "#ffffff",
+            "accent": "#ff9a3c"
+          }
+        },
+        {
+          "id": "pet-03",
+          "name": "粉紅小豬",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "kind": "pig",
+            "color": "#ffb3c9",
+            "accent": "#ff8fb1"
+          }
+        },
+        {
+          "id": "pet-04",
+          "name": "白色兔兔",
+          "basePrice": 15,
+          "price": 20,
+          "look": {
+            "kind": "rabbit",
+            "color": "#ffffff",
+            "accent": "#ffb3c9"
+          }
+        },
+        {
+          "id": "pet-05",
+          "name": "橘色小貓",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "kind": "cat",
+            "color": "#ffb066",
+            "accent": "#ffffff"
+          }
+        },
+        {
+          "id": "pet-06",
+          "name": "棕色小狗",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "kind": "dog",
+            "color": "#c98a4b",
+            "accent": "#f1dcc0"
+          }
+        },
+        {
+          "id": "pet-07",
+          "name": "金色倉鼠",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "kind": "hamster",
+            "color": "#f0c080",
+            "accent": "#ffffff"
+          }
+        },
+        {
+          "id": "pet-08",
+          "name": "棕色小熊",
+          "basePrice": 20,
+          "price": 25,
+          "look": {
+            "kind": "bear",
+            "color": "#a8683f",
+            "accent": "#f1dcc0"
+          }
+        },
+        {
+          "id": "pet-09",
+          "name": "黑白企鵝",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "kind": "penguin",
+            "color": "#3b3550",
+            "accent": "#ffffff"
+          }
+        },
+        {
+          "id": "pet-10",
+          "name": "橘色小狐狸",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "kind": "fox",
+            "color": "#ff9a4c",
+            "accent": "#ffffff"
+          }
+        },
+        {
+          "id": "pet-11",
+          "name": "灰色小貓",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "kind": "cat",
+            "color": "#a9a6b8",
+            "accent": "#ffffff"
+          }
+        },
+        {
+          "id": "pet-12",
+          "name": "白色小狗",
+          "basePrice": 25,
+          "price": 30,
+          "look": {
+            "kind": "dog",
+            "color": "#ffffff",
+            "accent": "#ffb3c9"
+          }
+        },
+        {
+          "id": "pet-13",
+          "name": "粉紅兔兔",
+          "basePrice": 30,
+          "price": 35,
+          "look": {
+            "kind": "rabbit",
+            "color": "#ffc2d6",
+            "accent": "#ffffff"
+          }
+        },
+        {
+          "id": "pet-14",
+          "name": "黃色小鴨",
+          "basePrice": 30,
+          "price": 35,
+          "look": {
+            "kind": "duck",
+            "color": "#ffe066",
+            "accent": "#ff9a3c"
+          }
+        },
+        {
+          "id": "pet-15",
+          "name": "粉橘小雞",
+          "basePrice": 30,
+          "price": 35,
+          "look": {
+            "kind": "chick",
+            "color": "#ffb59a",
+            "accent": "#ff6f4a"
+          }
+        },
+        {
+          "id": "pet-16",
+          "name": "淺棕小豬",
+          "basePrice": 30,
+          "price": 35,
+          "look": {
+            "kind": "pig",
+            "color": "#e8c0a0",
+            "accent": "#f0a0a0"
+          }
+        },
+        {
+          "id": "pet-17",
+          "name": "奶油倉鼠",
+          "basePrice": 35,
+          "price": 40,
+          "look": {
+            "kind": "hamster",
+            "color": "#fff1d6",
+            "accent": "#ffb3c9"
+          }
+        },
+        {
+          "id": "pet-18",
+          "name": "粉紅小熊",
+          "basePrice": 35,
+          "price": 40,
+          "look": {
+            "kind": "bear",
+            "color": "#ff9ec0",
+            "accent": "#ffe1ea"
+          }
+        },
+        {
+          "id": "pet-19",
+          "name": "藍色企鵝",
+          "basePrice": 35,
+          "price": 40,
+          "look": {
+            "kind": "penguin",
+            "color": "#5aa9e6",
+            "accent": "#ffffff"
+          }
+        },
+        {
+          "id": "pet-20",
+          "name": "白色小狐狸",
+          "basePrice": 35,
+          "price": 40,
+          "look": {
+            "kind": "fox",
+            "color": "#ffffff",
+            "accent": "#c9b8ec"
+          }
+        }
+      ]
+    }
   ]
 }

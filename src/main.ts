@@ -12,8 +12,13 @@ import {
   type QuestionKind,
   type ZhuyinSymbol,
 } from "./learning/quiz.ts";
-import { mountRoom } from "./room/scene.ts";
+import { mountRoom, type RoomApi } from "./room/scene.ts";
+import { createThumbs, type Thumbs } from "./room/thumbs.ts";
 import { buildRoomControls, savedPrincessIndex } from "./room/ui.ts";
+import shopData from "../content/shop.json";
+import { buildCatalog, slotOf, type CategoryId, type Item, type RawShop } from "./shop/catalog.ts";
+import { renderShop, type ShopViewState } from "./shop/view.ts";
+import { buy, isWorn, parse, resolveLooks, serialize, takeOff, wear, type Wardrobe } from "./shop/wardrobe.ts";
 
 const ALL = (zhuyinData as unknown as { symbols: ZhuyinSymbol[] }).symbols;
 const FINAL_RULES = (syllableData as unknown as { finals: FinalRule[] }).finals;
@@ -21,13 +26,15 @@ const INITIALS = ALL.filter((s) => s.type === "聲母");
 const SESSION_LENGTH = 10;
 const NEXT_DELAY_MS = 1300;
 const COIN_KEY = "zhuyin.coins";
+const WARDROBE_KEY = "zhuyin.wardrobe";
+const CATALOG = buildCatalog(shopData as unknown as RawShop);
 const LEVELS: Level[] = ["初階", "中階", "高階"];
 const KINDS: { kind: QuestionKind; label: string }[] = [
-  { kind: "listen", label: "聽音測驗" },
-  { kind: "match", label: "看符號選拼音" },
+  { kind: "listen", label: "聽音" },
+  { kind: "match", label: "看符號" },
 ];
 
-type View = "quiz" | "pinyin";
+type View = "quiz" | "pinyin" | "shop";
 
 interface State {
   view: View;
@@ -40,6 +47,8 @@ interface State {
   correct: number;
   locked: boolean;
   coins: number;
+  wardrobe: Wardrobe;
+  shop: ShopViewState;
 }
 
 // ---------- 金幣儲存 ----------
@@ -57,6 +66,23 @@ function saveCoins(n: number): void {
     localStorage.setItem(COIN_KEY, String(n));
   } catch {
     // 無痕模式等情況無法儲存，忽略即可。
+  }
+}
+
+// ---------- 衣櫃儲存 ----------
+function loadWardrobe(): Wardrobe {
+  try {
+    return parse(localStorage.getItem(WARDROBE_KEY), CATALOG);
+  } catch {
+    return parse(null, CATALOG);
+  }
+}
+
+function saveWardrobe(w: Wardrobe): void {
+  try {
+    localStorage.setItem(WARDROBE_KEY, serialize(w));
+  } catch {
+    // 無法儲存就算了
   }
 }
 
@@ -83,7 +109,12 @@ const state: State = {
   correct: 0,
   locked: false,
   coins: loadCoins(),
+  wardrobe: loadWardrobe(),
+  shop: { category: "hair", selectedId: null, preview: false },
 };
+
+let roomApi: RoomApi | null = null;
+let thumbs: Thumbs | null | undefined; // undefined = 還沒建立；null = 這個裝置拍不出縮圖
 
 let nextTimer: number | undefined;
 
@@ -159,13 +190,16 @@ function render(): void {
       [
         { value: "quiz", label: "測驗" },
         { value: "pinyin", label: "認識拼音" },
+        { value: "shop", label: "商店" },
       ],
       state.view,
       (v) => {
         state.view = v;
         window.clearTimeout(nextTimer);
         state.locked = false;
+        state.shop.preview = false; // 離開商店時，試穿的東西會脫掉
         render();
+        applyLooks();
       },
     ),
   );
@@ -193,6 +227,10 @@ function render(): void {
 
   if (state.view === "pinyin") {
     renderPinyin();
+    return;
+  }
+  if (state.view === "shop") {
+    renderShopView();
     return;
   }
 
@@ -272,6 +310,62 @@ function onAnswer(q: Question, chosen: string, choices: HTMLElement, feedback: H
     render();
     autoSpeak();
   }, NEXT_DELAY_MS);
+}
+
+// ---------- 商店 ----------
+function previewItem(): Item | null {
+  if (state.view !== "shop" || !state.shop.preview || !state.shop.selectedId) return null;
+  return CATALOG.byId.get(state.shop.selectedId) ?? null;
+}
+
+// 把目前穿的（加上試穿中的）送到 3D 房間
+function applyLooks(): void {
+  roomApi?.setLooks(resolveLooks(state.wardrobe, CATALOG, previewItem()));
+}
+
+function getThumbs(): Thumbs | null {
+  if (thumbs === undefined) thumbs = roomApi ? createThumbs(CATALOG) : null;
+  return thumbs;
+}
+
+function renderShopView(): void {
+  renderShop(quizRoot, {
+    catalog: CATALOG,
+    state: state.shop,
+    coins: state.coins,
+    wardrobe: state.wardrobe,
+    thumb: (item) => getThumbs()?.get(item, roomApi?.princessIndex() ?? 0) ?? null,
+    onSelect(item) {
+      state.shop.selectedId = item.id;
+      state.shop.preview = true;
+      render();
+      applyLooks();
+    },
+    onCategory(category: CategoryId) {
+      state.shop = { category, selectedId: null, preview: false };
+      render();
+      applyLooks();
+    },
+    onBuy(item) {
+      const r = buy(state.wardrobe, item, state.coins);
+      if (!r.ok) return;
+      state.wardrobe = r.wardrobe;
+      state.coins = r.coins;
+      saveCoins(state.coins);
+      saveWardrobe(state.wardrobe);
+      state.shop.preview = false;
+      render();
+      showDelta(-item.price);
+      applyLooks();
+    },
+    onToggle(item) {
+      state.wardrobe = isWorn(state.wardrobe, item) ? takeOff(state.wardrobe, slotOf(item)) : wear(state.wardrobe, item);
+      saveWardrobe(state.wardrobe);
+      state.shop.preview = false;
+      render();
+      applyLooks();
+    },
+  });
 }
 
 // ---------- 認識拼音：聲母＋韻母拼讀 ----------
@@ -364,12 +458,16 @@ startSession();
 // ---------- 上半屏：3D 公主房間 ----------
 const stage = document.querySelector(".stage") as HTMLElement;
 const stage3d = document.getElementById("stage3d") as HTMLElement;
-const roomApi = mountRoom(stage3d, savedPrincessIndex());
+roomApi = mountRoom(stage3d, savedPrincessIndex(), resolveLooks(state.wardrobe, CATALOG));
 if (roomApi) {
   stage.classList.add("has-3d"); // 隱藏占位畫面
-  buildRoomControls(stage, roomApi);
+  buildRoomControls(stage, roomApi, () => {
+    if (state.view === "shop") render(); // 換公主後，商店縮圖要換成她穿的樣子
+  });
   // 測試用：網址加上 ?debug 才會把房間狀態開放給 window
   if (new URLSearchParams(location.search).has("debug")) {
-    (window as unknown as { __room: unknown }).__room = roomApi;
+    const w = window as unknown as { __room: unknown; __game: unknown };
+    w.__room = roomApi;
+    w.__game = { wardrobe: () => state.wardrobe, coins: () => state.coins, catalog: CATALOG };
   }
 }

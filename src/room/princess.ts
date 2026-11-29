@@ -1,18 +1,30 @@
 import {
   CapsuleGeometry,
-  CylinderGeometry,
-  DoubleSide,
   Group,
   Mesh,
-  MeshPhysicalMaterial,
   MeshStandardMaterial,
   SphereGeometry,
   TorusGeometry,
-  type BufferGeometry,
   type Material,
   type Object3D,
 } from "three";
+import type { SceneLooks } from "../shop/wardrobe.ts";
 import type { PoseParams } from "./controller.ts";
+import { clearGroup, glossy, mesh, shadowAll } from "./kit.ts";
+import {
+  buildEarrings,
+  buildGlasses,
+  buildHair,
+  buildHeadwear,
+  buildNecklace,
+  buildPants,
+  buildRings,
+  buildShoes,
+  buildSkirt,
+  buildTiara,
+  buildTop,
+  type BottomParts,
+} from "./outfit.ts";
 
 export type HairStyle = "long" | "twin" | "bun";
 
@@ -81,58 +93,38 @@ export interface Princess {
   root: Group;
   preset: PrincessPreset;
   apply(p: PoseParams, blink: number): void;
+  // 換裝：沒有指定的部位會穿回公主原本的預設造型（洋裝、小皇冠、娃娃鞋與她自己的髮型）。
+  setLooks(looks: SceneLooks): void;
   dispose(): void;
 }
 
-function glossy(color: number, clearcoat = 0.45, roughness = 0.45): MeshPhysicalMaterial {
-  // 收藏手辦般的光澤表面
-  return new MeshPhysicalMaterial({ color, roughness, clearcoat, clearcoatRoughness: 0.25 });
-}
+const hex = (n: number): string => `#${n.toString(16).padStart(6, "0")}`;
 
-function mesh(geo: BufferGeometry, mat: Material, name?: string): Mesh {
-  const m = new Mesh(geo, mat);
-  if (name) m.name = name;
-  return m;
-}
-
-export function createPrincess(preset: PrincessPreset): Princess {
+export function createPrincess(preset: PrincessPreset, initial?: SceneLooks): Princess {
   const skin = glossy(preset.skin, 0.3, 0.5);
-  const hair = glossy(preset.hair, 0.7, 0.35);
-  const dress = new MeshStandardMaterial({ color: preset.dress, roughness: 0.55 });
-  const skirtMat = new MeshStandardMaterial({ color: preset.dress, roughness: 0.6, side: DoubleSide });
-  const accent = glossy(preset.accent, 0.8, 0.3);
   const eyeMat = glossy(preset.eye, 0.9, 0.2);
   const white = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
   const blush = new MeshStandardMaterial({ color: 0xff9aa8, roughness: 0.9, transparent: true, opacity: 0.7 });
   const mouthMat = new MeshStandardMaterial({ color: 0xc65b6b, roughness: 0.6 });
+
+  // 公主出場時的預設穿著
+  const defaults = {
+    hair: { shape: preset.hairStyle, color: hex(preset.hair), tie: hex(preset.accent) },
+    top: { style: "dress" as const, color: hex(preset.dress), trim: hex(preset.accent), pattern: "none" as const, patternColor: "#ffffff" },
+    skirt: { shape: "aline" as const, color: hex(preset.dress), trim: hex(preset.accent), pattern: "none" as const, patternColor: "#ffffff" },
+    shoes: { type: "flat" as const, color: hex(preset.accent), sole: hex(preset.accent), trim: hex(preset.accent) },
+  };
 
   const root = new Group();
   root.name = "princess";
   const body = new Group(); // 以骨盆為軸
   root.add(body);
 
-  // ---- 軀幹：一律用衣服的顏色，胸口不會露出皮膚 ----
-  const torso = mesh(new CapsuleGeometry(0.13, 0.3, 8, 18), dress, "torso");
-  torso.position.y = 0.27;
-  torso.scale.set(1, 1, 0.8);
-  body.add(torso);
-
-  const sash = mesh(new TorusGeometry(0.125, 0.02, 8, 24), accent, "sash");
-  sash.rotation.x = Math.PI / 2;
-  sash.position.y = 0.08;
-  body.add(sash);
-
-  // ---- 裙子：掛在骨盆，會跟著大腿動作傾斜 ----
-  const skirt = new Group();
-  skirt.name = "skirt";
-  skirt.position.y = 0.07;
-  const skirtCone = mesh(new CylinderGeometry(0.14, 0.34, 0.5, 28, 1, true), skirtMat, "skirtCone");
-  skirtCone.position.y = -0.25;
-  const hem = mesh(new TorusGeometry(0.34, 0.012, 6, 32), accent, "hem");
-  hem.rotation.x = Math.PI / 2;
-  hem.position.y = -0.5;
-  skirt.add(skirtCone, hem);
-  body.add(skirt);
+  // 可換裝的位置：換裝時只清空與重建這些群組
+  const topSlot = new Group();
+  const bottomSlot = new Group();
+  const necklaceSlot = new Group();
+  body.add(topSlot, bottomSlot, necklaceSlot);
 
   // ---- 脖子與頭 ----
   const neck = mesh(new CapsuleGeometry(0.04, 0.1, 4, 10), skin, "neck");
@@ -167,69 +159,39 @@ export function createPrincess(preset: PrincessPreset): Princess {
   mouth.position.set(0, -0.075, 0.185);
   head.add(mouth);
 
-  // ---- 頭髮（三種髮型）----
-  const cap = mesh(new SphereGeometry(0.215, 28, 16, 0, Math.PI * 2, 0, 1.2), hair, "hairCap");
-  cap.position.y = 0.01;
-  head.add(cap);
-  const back = mesh(new SphereGeometry(0.222, 28, 18, 2.4, Math.PI * 2 - 1.6, 0, 1.95), hair, "hairBack");
-  back.position.set(0, 0, -0.005);
-  head.add(back);
+  const hairSlot = new Group();
+  const glassesSlot = new Group();
+  const headwearSlot = new Group();
+  const earSlot = new Group();
+  head.add(hairSlot, glassesSlot, headwearSlot, earSlot);
 
-  if (preset.hairStyle === "long") {
-    const panel = mesh(new CapsuleGeometry(0.15, 0.42, 8, 16), hair, "hairLong");
-    panel.scale.set(1, 1, 0.55);
-    panel.position.set(0, -0.31, -0.13);
-    head.add(panel);
-  } else if (preset.hairStyle === "twin") {
-    for (const side of [-1, 1]) {
-      const tail = mesh(new CapsuleGeometry(0.06, 0.3, 8, 12), hair, "hairTail");
-      tail.position.set(side * 0.25, -0.2, -0.04);
-      tail.rotation.z = side * 0.18;
-      const tie = mesh(new SphereGeometry(0.05, 12, 10), accent, "hairTie");
-      tie.position.set(side * 0.22, 0.0, -0.03);
-      head.add(tail, tie);
-    }
-  } else {
-    const bun = mesh(new SphereGeometry(0.095, 18, 14), hair, "hairBun");
-    bun.position.set(0, 0.25, -0.03);
-    const band = mesh(new TorusGeometry(0.06, 0.012, 6, 16), accent, "bunBand");
-    band.rotation.x = Math.PI / 2;
-    band.position.set(0, 0.2, -0.03);
-    head.add(bun, band);
-  }
-
-  // ---- 小皇冠 ----
-  const tiara = new Group();
-  tiara.name = "tiara";
-  tiara.rotation.x = 0.45;
-  tiara.add(mesh(new TorusGeometry(0.218, 0.011, 6, 28, Math.PI * 0.75), accent, "tiaraBand"));
-  tiara.children[0].rotation.z = Math.PI * 0.125;
-  for (const a of [Math.PI * 0.35, Math.PI * 0.5, Math.PI * 0.65]) {
-    const gem = mesh(new SphereGeometry(0.02, 10, 8), accent, "gem");
-    gem.position.set(Math.cos(a) * 0.222, Math.sin(a) * 0.222, 0);
-    tiara.add(gem);
-  }
-  head.add(tiara);
-
-  // ---- 手臂（泡泡袖與衣服同色）----
+  // ---- 手臂 ----
   const arms: Group[] = [];
+  const sleeveSlots: Group[] = [];
+  const ringSlots: Group[] = [];
   for (const side of [-1, 1]) {
     const arm = new Group();
     arm.name = side < 0 ? "armL" : "armR";
     arm.position.set(side * 0.18, 0.47, 0);
-    const sleeve = mesh(new SphereGeometry(0.065, 14, 10), dress, "sleeve");
     const upper = mesh(new CapsuleGeometry(0.033, 0.36, 6, 10), skin, "arm");
     upper.position.y = -0.21;
     const hand = mesh(new SphereGeometry(0.04, 12, 10), skin, "hand");
     hand.position.y = -0.43;
-    arm.add(sleeve, upper, hand);
+    const sleeveSlot = new Group();
+    const ringSlot = new Group();
+    arm.add(upper, hand, sleeveSlot, ringSlot);
     body.add(arm);
     arms.push(arm);
+    sleeveSlots.push(sleeveSlot);
+    ringSlots.push(ringSlot);
   }
 
-  // ---- 腿與鞋 ----
+  // ---- 腿 ----
   const thighs: Group[] = [];
   const knees: Group[] = [];
+  const thighPantsSlots: Group[] = [];
+  const shinPantsSlots: Group[] = [];
+  const shoeSlots: Group[] = [];
   for (const side of [-1, 1]) {
     const thigh = new Group();
     thigh.name = side < 0 ? "thighL" : "thighR";
@@ -240,23 +202,85 @@ export function createPrincess(preset: PrincessPreset): Princess {
     knee.position.y = -0.43;
     const low = mesh(new CapsuleGeometry(0.042, 0.33, 6, 12), skin, "shin");
     low.position.y = -0.21;
-    const shoe = mesh(new SphereGeometry(0.06, 14, 10), accent, "shoe");
-    shoe.scale.set(1, 0.55, 1.55);
-    shoe.position.set(0, -0.43, 0.04);
-    knee.add(low, shoe);
-    thigh.add(up, knee);
+    const thighPants = new Group();
+    const shinPants = new Group();
+    const shoeSlot = new Group();
+    knee.add(low, shinPants, shoeSlot);
+    thigh.add(up, knee, thighPants);
     body.add(thigh);
     thighs.push(thigh);
     knees.push(knee);
+    thighPantsSlots.push(thighPants);
+    shinPantsSlots.push(shinPants);
+    shoeSlots.push(shoeSlot);
   }
 
-  root.traverse((o: Object3D) => {
-    if (o instanceof Mesh) o.castShadow = true;
-  });
+  let skirtRef: Group | null = null;
+  const shown = new Map<string, string>(); // 每個位置目前穿的款式，沒變就不重建
+
+  function fill(slot: Group, piece: Object3D): void {
+    clearGroup(slot);
+    shadowAll(piece);
+    slot.add(piece);
+  }
+
+  function changed(key: string, value: unknown): boolean {
+    const sig = JSON.stringify(value ?? null);
+    if (shown.get(key) === sig) return false;
+    shown.set(key, sig);
+    return true;
+  }
+
+  function setLooks(l: SceneLooks): void {
+    if (changed("hair", l.hair)) fill(hairSlot, buildHair(l.hair ?? defaults.hair));
+    if (changed("glasses", l.glasses)) {
+      clearGroup(glassesSlot);
+      if (l.glasses) fill(glassesSlot, buildGlasses(l.glasses, preset.eyeGap));
+    }
+    if (changed("headwear", l.headwear)) fill(headwearSlot, l.headwear ? buildHeadwear(l.headwear) : buildTiara(preset.accent));
+    if (changed("earring", l.earring)) {
+      clearGroup(earSlot);
+      if (l.earring) fill(earSlot, buildEarrings(l.earring));
+    }
+    if (changed("necklace", l.necklace)) {
+      clearGroup(necklaceSlot);
+      if (l.necklace) fill(necklaceSlot, buildNecklace(l.necklace));
+    }
+    if (changed("ring", l.ring)) {
+      ringSlots.forEach(clearGroup);
+      if (l.ring) buildRings(l.ring).forEach((r, i) => fill(ringSlots[i], r));
+    }
+    if (changed("top", l.top)) {
+      const top = buildTop(l.top ?? defaults.top);
+      fill(topSlot, top.body);
+      top.arms.forEach((a, i) => fill(sleeveSlots[i], a));
+    }
+    if (changed("bottom", l.bottom)) {
+      let parts: BottomParts;
+      if (l.bottom?.kind === "pants") parts = buildPants(l.bottom.look);
+      else parts = buildSkirt(l.bottom?.look ?? defaults.skirt);
+      fill(bottomSlot, parts.body);
+      for (let i = 0; i < 2; i++) {
+        fill(thighPantsSlots[i], parts.thighs[i]);
+        fill(shinPantsSlots[i], parts.shins[i]);
+      }
+      skirtRef = parts.skirt;
+    }
+    if (changed("shoes", l.shoes)) {
+      buildShoes(l.shoes ?? defaults.shoes, preset.skin).forEach((s, i) => fill(shoeSlots[i], s));
+    }
+  }
+
+  // 頭部、眼睛、手腳都要投射陰影
+  shadowAll(head);
+  shadowAll(neck);
+  for (const g of [...arms, ...thighs]) shadowAll(g);
+  setLooks(initial ?? { furniture: {} });
 
   return {
     root,
     preset,
+    setLooks,
     apply(p: PoseParams, blink: number): void {
       root.position.set(p.x, p.y, p.z);
       root.rotation.y = p.yaw;
@@ -270,8 +294,10 @@ export function createPrincess(preset: PrincessPreset): Princess {
       arms[1].rotation.x = p.armR;
       arms[0].rotation.z = 0.08;
       arms[1].rotation.z = -0.08;
-      skirt.rotation.x = p.skirtTilt;
-      skirt.scale.z = p.skirtFlat;
+      if (skirtRef) {
+        skirtRef.rotation.x = p.skirtTilt;
+        skirtRef.scale.z = p.skirtFlat;
+      }
       for (const e of eyes) e.scale.y = 1.3 * Math.max(0.1, blink);
     },
     dispose(): void {
@@ -279,7 +305,8 @@ export function createPrincess(preset: PrincessPreset): Princess {
       root.traverse((o: Object3D) => {
         if (o instanceof Mesh) {
           o.geometry.dispose();
-          mats.add(o.material as Material);
+          const m = o.material as Material | Material[];
+          (Array.isArray(m) ? m : [m]).forEach((x) => mats.add(x));
         }
       });
       mats.forEach((m) => m.dispose());

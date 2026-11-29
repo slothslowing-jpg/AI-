@@ -21,7 +21,7 @@ function savePrincessIndex(i: number): void {
 }
 
 // 房間下緣的按鈕：站／坐／躺，以及三位公主的選擇。
-export function buildRoomControls(parent: HTMLElement, api: RoomApi): void {
+export function buildRoomControls(parent: HTMLElement, api: RoomApi, onPrincessChange?: () => void): void {
   const bar = document.createElement("div");
   bar.className = "stage-controls";
 
@@ -59,6 +59,7 @@ export function buildRoomControls(parent: HTMLElement, api: RoomApi): void {
       api.setPrincess(i);
       savePrincessIndex(i);
       buttons.forEach((x, j) => x.setAttribute("aria-pressed", String(j === i)));
+      onPrincessChange?.();
     });
     buttons.push(b);
     picks.append(b);

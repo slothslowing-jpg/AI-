@@ -245,12 +245,15 @@ body {
 }
 
 .prompt-text {
-  font-size: clamp(18px, 3.4vh, 28px);
+  min-width: 0;
+  font-size: clamp(17px, 3.2vh, 28px);
   font-weight: 700;
 }
 
 .speak-btn {
-  min-height: 56px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  min-height: 52px;
   padding: 8px clamp(16px, 3vw, 28px);
   border: 0;
   border-radius: var(--radius);
@@ -574,6 +577,21 @@ body {
   }
 }
 
+/* 窄螢幕（手機直向）：分頁籤縮小，分頁＋階段＋題型只佔兩排，題目區才不會被壓扁 */
+@media (max-width: 480px) {
+  .tabs {
+    gap: 6px 10px;
+  }
+  .tab-group {
+    gap: 4px;
+  }
+  .tab {
+    min-height: 36px;
+    padding: 2px 10px;
+    font-size: 15px;
+  }
+}
+
 /* 平板橫向等寬螢幕：房間區拉高一點，公主才不會太小 */
 @media (min-aspect-ratio: 4/3) and (min-height: 600px) {
   #app {
@@ -600,5 +618,263 @@ body {
   .tab {
     padding: 4px 10px;
     font-size: 14px;
+  }
+}
+
+/* ---------- 商店 ---------- */
+.shop {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(5px, 1vh, 10px);
+}
+
+.shop-cats {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.shop-cat {
+  min-height: 34px;
+  padding: 2px 0;
+  border: 2px solid var(--pink-soft);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: clamp(13px, 2vh, 16px);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.shop-cat[aria-selected="true"] {
+  background: var(--pink);
+  border-color: var(--pink);
+  color: #fff;
+}
+
+.shop-cat.has-worn:not([aria-selected="true"]) {
+  border-color: var(--mint);
+}
+
+.shop-detail {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 4px 10px;
+  border-radius: 14px;
+  background: var(--pink-soft);
+}
+
+.shop-detail.empty {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+}
+
+.shop-hint {
+  color: var(--muted);
+  font-size: clamp(13px, 2vh, 16px);
+  font-weight: 700;
+}
+
+.shop-info {
+  min-width: 0;
+}
+
+.shop-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: clamp(15px, 2.3vh, 19px);
+  font-weight: 800;
+}
+
+.shop-status {
+  color: var(--muted);
+  font-size: clamp(11px, 1.7vh, 14px);
+  font-weight: 700;
+}
+
+.shop-price {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: clamp(16px, 2.4vh, 20px);
+  font-weight: 800;
+}
+
+.coin-icon.small {
+  width: 18px;
+  height: 18px;
+}
+
+.coin-icon.tiny {
+  width: 12px;
+  height: 12px;
+  border-width: 1.5px;
+}
+
+.shop-act {
+  min-width: 84px;
+  min-height: 40px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: clamp(14px, 2.2vh, 17px);
+  font-weight: 800;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+}
+
+.shop-act.buy {
+  background: var(--mint);
+  color: #fff;
+}
+
+.shop-act:disabled {
+  background: #eee;
+  color: #aaa;
+  box-shadow: none;
+  cursor: default;
+}
+
+.shop-grid-wrap {
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+}
+
+.shop-grid {
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+/* 格子區比較寬扁時（平板、手機橫向）改成 10 × 2，縮圖才不會被壓得很小 */
+@container (min-aspect-ratio: 2.3) {
+  .shop-grid {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.shop-item {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 3px 2px 2px;
+  border: 2px solid #f1e6dc;
+  border-radius: 12px;
+  background: #fff;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.shop-item[aria-pressed="true"] {
+  border-color: var(--pink);
+  box-shadow: 0 0 0 2px var(--pink-soft);
+}
+
+.shop-item.worn {
+  background: var(--mint-soft);
+}
+
+.shop-thumb-frame {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.shop-thumb {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.shop-thumb[src] {
+  opacity: 1;
+}
+
+.shop-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 15px;
+  font-size: clamp(11px, 1.7vh, 14px);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.shop-item.pricey .shop-cost {
+  color: #b9a9a0;
+}
+
+.badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #d9d2cc;
+  color: #fff;
+  font-size: 11px;
+}
+
+.shop-item.worn .badge {
+  background: var(--mint);
+}
+
+.style-tag {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: var(--pink-soft);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 14px;
+}
+
+@media (min-aspect-ratio: 4/3) and (min-height: 600px) {
+  .shop-cats {
+    grid-template-columns: repeat(11, minmax(0, 1fr));
+  }
+}
+
+@media (max-height: 460px) and (orientation: landscape) {
+  .shop-cats {
+    grid-template-columns: repeat(11, minmax(0, 1fr));
+    gap: 3px;
+  }
+  .shop-cat {
+    min-height: 28px;
+    font-size: 12px;
+    border-radius: 9px;
+  }
+  .shop-detail {
+    min-height: 40px;
+    padding: 2px 8px;
+  }
+  .shop-act {
+    min-height: 34px;
   }
 }

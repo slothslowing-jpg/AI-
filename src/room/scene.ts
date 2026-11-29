@@ -1,6 +1,7 @@
 import {
   DirectionalLight,
   HemisphereLight,
+  Group,
   Object3D,
   OrthographicCamera,
   PCFShadowMap,
@@ -10,21 +11,30 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
+import { FURNITURE_SLOTS, type FurnitureSlot } from "../shop/catalog.ts";
+import type { SceneLooks } from "../shop/wardrobe.ts";
 import { RoomController } from "./controller.ts";
+import { buildFurniture, buildPet } from "./decor.ts";
+import { disposeTree } from "./kit.ts";
+import { PetWanderer } from "./pet.ts";
 import type { Action, Furniture, Pose } from "./plan.ts";
 import { createPrincess, PRESETS, type Princess } from "./princess.ts";
-import { createRoom, disposeObject, ROOM_SIZE } from "./room.ts";
+import { applyFloor, applyWallpaper, createRoom, disposeObject, ROOM_SIZE } from "./room.ts";
 
 export interface RoomApi {
   act(action: Action): void;
   setPrincess(index: number): void;
   princessIndex(): number;
+  // 換裝與佈置：公主的穿搭、壁紙、地板、家具、寵物。沒指定的部位會回到預設。
+  setLooks(looks: SceneLooks): void;
+  // 目前場景裡有什麼（測試與除錯用）
+  inspect(): { furniture: string[]; pet: string | null; wallpaper: boolean; floor: string | null };
   getState(): { pose: Pose; furniture: Furniture; x: number; y: number; z: number; busy: boolean };
   dispose(): void;
 }
 
 // 在 container 裡建立 3D 房間。裝置不支援 WebGL 時回傳 null，由呼叫端保留原本的占位畫面。
-export function mountRoom(container: HTMLElement, startIndex = 0): RoomApi | null {
+export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: SceneLooks = { furniture: {} }): RoomApi | null {
   let renderer: WebGLRenderer;
   try {
     renderer = new WebGLRenderer({ antialias: true, alpha: true });
@@ -58,8 +68,63 @@ export function mountRoom(container: HTMLElement, startIndex = 0): RoomApi | nul
 
   const controller = new RoomController();
   let index = Math.min(Math.max(startIndex, 0), PRESETS.length - 1);
-  let princess: Princess = createPrincess(PRESETS[index]);
+  let looks: SceneLooks = initialLooks;
+  let princess: Princess = createPrincess(PRESETS[index], looks);
   scene.add(princess.root);
+
+  // ---- 家具、寵物、壁紙與地板 ----
+  const furnitureGroup = new Group();
+  scene.add(furnitureGroup);
+  const placed = new Map<FurnitureSlot, { sig: string; obj: Group }>();
+  let pet: { sig: string; obj: Group; walker: PetWanderer } | null = null;
+  let wallSig = "";
+  let floorSig = "";
+
+  function syncRoom(): void {
+    const w = JSON.stringify(looks.wallpaper ?? null);
+    if (w !== wallSig) {
+      wallSig = w;
+      applyWallpaper(room, looks.wallpaper);
+    }
+    const f = JSON.stringify(looks.floor ?? null);
+    if (f !== floorSig) {
+      floorSig = f;
+      applyFloor(room, looks.floor);
+    }
+    for (const slot of Object.keys(FURNITURE_SLOTS) as FurnitureSlot[]) {
+      const look = looks.furniture[slot];
+      const sig = JSON.stringify(look ?? null);
+      const cur = placed.get(slot);
+      if (cur && cur.sig === sig) continue;
+      if (cur) {
+        furnitureGroup.remove(cur.obj);
+        disposeTree(cur.obj);
+        placed.delete(slot);
+      }
+      if (look) {
+        const obj = buildFurniture(look);
+        const pos = FURNITURE_SLOTS[slot];
+        obj.position.set(pos.x, 0, pos.z);
+        obj.rotation.y = pos.yaw;
+        furnitureGroup.add(obj);
+        placed.set(slot, { sig, obj });
+      }
+    }
+    const psig = JSON.stringify(looks.pet ?? null);
+    if (!pet || pet.sig !== psig) {
+      if (pet) {
+        scene.remove(pet.obj);
+        disposeTree(pet.obj);
+        pet = null;
+      }
+      if (looks.pet) {
+        const obj = buildPet(looks.pet);
+        scene.add(obj);
+        pet = { sig: psig, obj, walker: new PetWanderer() };
+      }
+    }
+  }
+  syncRoom();
 
   // 從右前方斜上方看進房間（正交相機），看到後牆與左牆形成的轉角
   const camera = new OrthographicCamera(-1, 1, 1, -1, -50, 100);
@@ -153,6 +218,11 @@ export function mountRoom(container: HTMLElement, startIndex = 0): RoomApi | nul
       if (t >= 1) blinkAt = clock + 2 + Math.random() * 3;
     }
     princess.apply(params, blink);
+    if (pet) {
+      const p = pet.walker.update(dt);
+      pet.obj.position.set(p.x, p.hop, p.z);
+      pet.obj.rotation.y = p.yaw;
+    }
     renderer.render(scene, camera);
   }
   raf = requestAnimationFrame(frame);
@@ -165,16 +235,29 @@ export function mountRoom(container: HTMLElement, startIndex = 0): RoomApi | nul
       scene.remove(princess.root);
       princess.dispose();
       index = next;
-      princess = createPrincess(PRESETS[index]);
+      princess = createPrincess(PRESETS[index], looks);
       scene.add(princess.root);
     },
     princessIndex: () => index,
+    setLooks(next: SceneLooks): void {
+      looks = next;
+      princess.setLooks(looks);
+      syncRoom();
+    },
+    inspect: () => ({
+      furniture: [...placed.keys()].sort(),
+      pet: looks.pet ? looks.pet.kind : null,
+      wallpaper: Boolean(looks.wallpaper),
+      floor: looks.floor ? looks.floor.pattern : null,
+    }),
     getState: () => controller.getState(),
     dispose(): void {
       cancelAnimationFrame(raf);
       ro.disconnect();
       canvas.removeEventListener("pointerdown", onPointerDown);
       princess.dispose();
+      disposeTree(furnitureGroup);
+      if (pet) disposeTree(pet.obj);
       disposeObject(room.group);
       renderer.dispose();
       canvas.remove();
