@@ -32,6 +32,8 @@ export interface RoomApi {
   // 目前場景裡有什麼（測試與除錯用）
   inspect(): { furniture: string[]; pet: string | null; wallpaper: boolean; floor: string | null };
   getState(): { pose: Pose; furniture: Furniture; x: number; y: number; z: number; busy: boolean };
+  // 世界座標的點目前落在畫面的哪裡（0～1 的比例，左上為 0,0）；測試點擊用
+  screenOf(x: number, y: number, z: number): [number, number];
   dispose(): void;
 }
 
@@ -299,6 +301,10 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
       floor: looks.floor ? looks.floor.pattern : null,
     }),
     getState: () => controller.getState(),
+    screenOf(x, y, z): [number, number] {
+      const p = new Vector3(x, y, z).project(camera);
+      return [(p.x + 1) / 2, (1 - p.y) / 2];
+    },
     dispose(): void {
       cancelAnimationFrame(raf);
       ro.disconnect();

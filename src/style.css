@@ -674,13 +674,24 @@ body {
   }
 }
 
-/* 平板橫向等寬螢幕：房間區拉高一點，公主才不會太小 */
-@media (min-aspect-ratio: 4/3) and (min-height: 600px) {
+/* 橫向的平板、電腦：左邊是公主房間、右邊是學習／測驗／商店，左右並排 */
+@media (min-aspect-ratio: 5/4) {
   #app {
-    grid-template-rows: 50fr 50fr;
+    grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
+    grid-template-rows: minmax(0, 1fr);
   }
-  .chips.initials {
-    grid-template-columns: repeat(11, minmax(0, 1fr));
+  .quiz {
+    border-top: 0;
+    border-left: 4px solid var(--pink);
+  }
+  .choices {
+    grid-template-columns: repeat(2, 1fr); /* 右邊只有半個畫面寬，選項排兩欄比較大 */
+  }
+}
+
+@media (min-aspect-ratio: 5/4) and (min-width: 1500px) {
+  .choices {
+    grid-template-columns: repeat(4, 1fr);
   }
 }
 
@@ -934,12 +945,6 @@ body {
   font-size: 10px;
   font-weight: 800;
   line-height: 14px;
-}
-
-@media (min-aspect-ratio: 4/3) and (min-height: 600px) {
-  .shop-cats {
-    grid-template-columns: repeat(11, minmax(0, 1fr));
-  }
 }
 
 @media (max-height: 460px) and (orientation: landscape) {
