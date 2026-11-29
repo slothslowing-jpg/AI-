@@ -1,6 +1,8 @@
 import "./style.css";
 import zhuyinData from "../content/zhuyin.json";
+import syllableData from "../content/syllables.json";
 import { applyCoinDelta } from "./economy/coins.ts";
+import { buildSyllable, validInitials, type FinalRule } from "./learning/syllables.ts";
 import {
   gradeAnswer,
   makeSession,
@@ -12,6 +14,8 @@ import {
 } from "./learning/quiz.ts";
 
 const ALL = (zhuyinData as unknown as { symbols: ZhuyinSymbol[] }).symbols;
+const FINAL_RULES = (syllableData as unknown as { finals: FinalRule[] }).finals;
+const INITIALS = ALL.filter((s) => s.type === "聲母");
 const SESSION_LENGTH = 10;
 const NEXT_DELAY_MS = 1300;
 const COIN_KEY = "zhuyin.coins";
@@ -21,7 +25,12 @@ const KINDS: { kind: QuestionKind; label: string }[] = [
   { kind: "match", label: "看符號選拼音" },
 ];
 
+type View = "quiz" | "pinyin";
+
 interface State {
+  view: View;
+  initial: string | null; // 認識拼音：目前選的聲母
+  final: string; // 認識拼音：目前選的韻母
   level: Level;
   kind: QuestionKind;
   questions: Question[];
@@ -62,6 +71,9 @@ function speak(text: string): void {
 
 // ---------- 狀態 ----------
 const state: State = {
+  view: "quiz",
+  initial: "ㄅ",
+  final: "ㄚ",
   level: "初階",
   kind: "listen",
   questions: [],
@@ -141,24 +153,46 @@ function render(): void {
 
   const tabs = el("div", "tabs");
   tabs.append(
-    tabGroup(
-      LEVELS.map((l) => ({ value: l, label: l })),
-      state.level,
-      (l) => {
-        state.level = l;
-        startSession();
-      },
-    ),
-    tabGroup(
-      KINDS.map((k) => ({ value: k.kind, label: k.label })),
-      state.kind,
-      (k) => {
-        state.kind = k;
-        startSession();
+    tabGroup<View>(
+      [
+        { value: "quiz", label: "測驗" },
+        { value: "pinyin", label: "認識拼音" },
+      ],
+      state.view,
+      (v) => {
+        state.view = v;
+        window.clearTimeout(nextTimer);
+        state.locked = false;
+        render();
       },
     ),
   );
+  if (state.view === "quiz") {
+    tabs.append(
+      tabGroup(
+        LEVELS.map((l) => ({ value: l, label: l })),
+        state.level,
+        (l) => {
+          state.level = l;
+          startSession();
+        },
+      ),
+      tabGroup(
+        KINDS.map((k) => ({ value: k.kind, label: k.label })),
+        state.kind,
+        (k) => {
+          state.kind = k;
+          startSession();
+        },
+      ),
+    );
+  }
   quizRoot.append(tabs);
+
+  if (state.view === "pinyin") {
+    renderPinyin();
+    return;
+  }
 
   if (state.index >= state.questions.length) {
     renderSummary();
@@ -236,6 +270,78 @@ function onAnswer(q: Question, chosen: string, choices: HTMLElement, feedback: H
     render();
     autoSpeak();
   }, NEXT_DELAY_MS);
+}
+
+// ---------- 認識拼音：聲母＋韻母拼讀 ----------
+function renderPinyin(): void {
+  const valid = new Set(validInitials(FINAL_RULES, state.final));
+  const syllable = state.initial
+    ? buildSyllable(ALL, FINAL_RULES, state.initial, state.final)
+    : null;
+
+  const slot = (text: string, extra = ""): HTMLElement => el("div", `slot ${extra}`.trim(), text);
+  const row = el("div", "syllable-row");
+  const result = el("div", "slot slot-result");
+  if (syllable) {
+    result.append(el("div", "slot-zhuyin", syllable.zhuyin), el("div", "slot-pinyin", syllable.pinyin));
+  } else {
+    result.append(el("div", "slot-zhuyin", "？"));
+  }
+  row.append(
+    slot(state.initial ?? "？", state.initial ? "" : "empty"),
+    el("div", "op", "+"),
+    slot(state.final),
+    el("div", "op", "="),
+    result,
+  );
+  if (syllable) {
+    const hear = el("button", "speak-btn", "聽聽看");
+    hear.type = "button";
+    hear.addEventListener("click", () => speak(syllable.zhuyin));
+    row.append(hear);
+  }
+
+  const hint = el(
+    "div",
+    "feedback",
+    syllable ? "拼出來了！" : "先選一個聲母，再選韻母。變灰的不能和這個韻母拼在一起。",
+  );
+
+  const initials = el("div", "chips initials");
+  for (const s of INITIALS) {
+    const b = el("button", "chip", s.symbol);
+    b.type = "button";
+    b.disabled = !valid.has(s.symbol);
+    if (s.symbol === state.initial) b.classList.add("selected");
+    b.addEventListener("click", () => {
+      state.initial = s.symbol;
+      render();
+      const built = buildSyllable(ALL, FINAL_RULES, s.symbol, state.final);
+      speak(built ? built.zhuyin : s.symbol);
+    });
+    initials.append(b);
+  }
+
+  const finals = el("div", "chips finals");
+  for (const rule of FINAL_RULES) {
+    const b = el("button", "chip big", rule.final);
+    b.type = "button";
+    if (rule.final === state.final) b.classList.add("selected");
+    b.addEventListener("click", () => {
+      state.final = rule.final;
+      if (state.initial && !validInitials(FINAL_RULES, rule.final).includes(state.initial)) {
+        state.initial = null;
+      }
+      render();
+      const built = state.initial
+        ? buildSyllable(ALL, FINAL_RULES, state.initial, rule.final)
+        : null;
+      speak(built ? built.zhuyin : rule.final);
+    });
+    finals.append(b);
+  }
+
+  quizRoot.append(row, hint, initials, finals);
 }
 
 function renderSummary(): void {

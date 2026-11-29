@@ -30,6 +30,7 @@ body {
 #app {
   height: 100dvh;
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* 內容再寬也不會把畫面撐寬 */
   grid-template-rows: 42fr 58fr;
 }
 
@@ -357,5 +358,149 @@ body {
   }
   .feedback {
     min-height: 1.2em;
+  }
+}
+
+/* ---------- 認識拼音 ---------- */
+.syllable-row {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 2vw, 16px);
+}
+
+.slot {
+  min-width: clamp(52px, 12vh, 96px);
+  height: clamp(52px, 13vh, 100px);
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid var(--pink);
+  border-radius: var(--radius);
+  background: #fff;
+  font-size: clamp(30px, 7vh, 56px);
+  font-weight: 800;
+}
+
+.slot.empty {
+  border-style: dashed;
+  color: var(--muted);
+}
+
+.slot-result {
+  flex-direction: column;
+  min-width: clamp(90px, 18vh, 150px);
+  background: var(--pink-soft);
+}
+
+.slot-result .slot-zhuyin {
+  line-height: 1;
+}
+
+.slot-result .slot-pinyin {
+  font-size: clamp(14px, 2.6vh, 22px);
+  color: var(--muted);
+}
+
+.op {
+  font-size: clamp(22px, 5vh, 40px);
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.chips {
+  display: grid;
+  gap: clamp(5px, 1vh, 10px);
+}
+
+.chips.initials {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.chips.finals {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.chip {
+  padding: 0;
+  min-height: clamp(38px, 7.2vh, 60px);
+  border: 2px solid var(--pink-soft);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: clamp(20px, 3.8vh, 32px);
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 3px 0 var(--pink-soft);
+}
+
+.chip.big {
+  min-height: clamp(46px, 9vh, 76px);
+  font-size: clamp(26px, 5vh, 42px);
+}
+
+.chip.selected {
+  background: var(--pink);
+  border-color: var(--pink);
+  color: #fff;
+  box-shadow: 0 3px 0 #e0678d;
+}
+
+.chip:disabled {
+  opacity: 0.28;
+  cursor: default;
+  box-shadow: none;
+}
+
+/* 窄螢幕（手機直向）：拼音那一行縮小，避免超出畫面寬度 */
+@media (max-width: 520px) {
+  .syllable-row {
+    gap: 4px;
+  }
+  .slot {
+    min-width: 38px;
+    height: 52px;
+    padding: 0 4px;
+    font-size: 26px;
+  }
+  .slot-result {
+    min-width: 66px;
+  }
+  .op {
+    font-size: 18px;
+  }
+  .syllable-row .speak-btn {
+    min-height: 44px;
+    padding: 4px 8px;
+    font-size: 15px;
+  }
+}
+
+/* 矮螢幕（手機橫向）：房間區變矮、聲母分兩排，確保仍不需捲動 */
+@media (max-height: 460px) {
+  #app {
+    grid-template-rows: 36fr 64fr;
+  }
+  .tab {
+    min-height: 34px;
+  }
+  .chips.initials {
+    grid-template-columns: repeat(11, minmax(0, 1fr));
+  }
+  .chip {
+    min-height: 32px;
+    font-size: 18px;
+  }
+  .chip.big {
+    min-height: 38px;
+    font-size: 22px;
+  }
+  .slot {
+    height: 44px;
+    font-size: 26px;
   }
 }
