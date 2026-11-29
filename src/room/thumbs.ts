@@ -2,10 +2,7 @@
 // 只在瀏覽器執行。壁紙與地板用 2D 畫的小圖（surface.ts）。
 import {
   Box3,
-  DirectionalLight,
-  HemisphereLight,
   OrthographicCamera,
-  PCFShadowMap,
   Scene,
   Vector3,
   WebGLRenderer,
@@ -17,6 +14,7 @@ import { emptyWardrobe, resolveLooks } from "../shop/wardrobe.ts";
 import { RoomController } from "./controller.ts";
 import { buildFurniture, buildPet } from "./decor.ts";
 import { disposeTree } from "./kit.ts";
+import { setupLighting, setupRenderer } from "./lighting.ts";
 import { createPrincess, PRESETS, type Princess } from "./princess.ts";
 import { swatch } from "./surface.ts";
 
@@ -26,13 +24,13 @@ const SIZE = 176;
 const FRAMES: Partial<Record<SlotKey, { cx: number; cy: number; half: number; yaw: number }>> = {
   hair: { cx: 0, cy: 1.68, half: 0.5, yaw: 0.6 },
   glasses: { cx: 0, cy: 1.75, half: 0.25, yaw: 0.0 },
-  headwear: { cx: 0, cy: 1.8, half: 0.3, yaw: 0.35 },
-  earring: { cx: 0, cy: 1.67, half: 0.24, yaw: -0.6 },
-  top: { cx: 0, cy: 1.1, half: 0.42, yaw: 0.35 },
+  headwear: { cx: 0, cy: 1.9, half: 0.33, yaw: 0.35 },
+  earring: { cx: 0.14, cy: 1.72, half: 0.2, yaw: -1.1 },
+  top: { cx: 0, cy: 1.18, half: 0.44, yaw: 0.35 },
   necklace: { cx: 0, cy: 1.4, half: 0.23, yaw: 0.2 },
-  ring: { cx: 0.17, cy: 0.91, half: 0.14, yaw: 0.0 },
+  ring: { cx: 0.125, cy: 0.9, half: 0.09, yaw: -0.25 },
   bottom: { cx: 0, cy: 0.62, half: 0.62, yaw: 0.35 },
-  shoes: { cx: 0, cy: 0.14, half: 0.2, yaw: 0.65 },
+  shoes: { cx: 0, cy: 0.07, half: 0.165, yaw: 0.6 },
 };
 
 export interface Thumbs {
@@ -52,14 +50,10 @@ export function createThumbs(catalog: Catalog): Thumbs | null {
   renderer.setPixelRatio(1);
   renderer.setSize(SIZE, SIZE, false);
   renderer.setClearColor(0x000000, 0);
-  renderer.shadowMap.enabled = false;
-  renderer.shadowMap.type = PCFShadowMap;
+  setupRenderer(renderer, false);
 
   const scene = new Scene();
-  scene.add(new HemisphereLight(0xffffff, 0xffe3ec, 2.4));
-  const sun = new DirectionalLight(0xffffff, 1.6);
-  sun.position.set(3, 6, 8);
-  scene.add(sun);
+  setupLighting(scene, renderer, { shadows: false });
   const camera = new OrthographicCamera(-1, 1, 1, -1, -50, 100);
 
   const princesses = new Map<number, Princess>();
@@ -133,7 +127,9 @@ export function createThumbs(catalog: Catalog): Thumbs | null {
   }
 
   return {
-    get(item: Item, princessIndex: number): string {
+    get(item: Item, princessIndexIn: number): string {
+      // 耳環要看得到耳朵：改用盤髮的公主（長髮會把耳朵遮住）
+      const princessIndex = slotOf(item) === "earring" ? PRESETS.findIndex((x) => x.hairStyle === "bun") : princessIndexIn;
       const key = `${item.category === "wallpaper" || item.category === "floor" || item.category === "furniture" || item.category === "pet" ? "-" : PRESETS[princessIndex].id}:${item.id}`;
       const hit = cache.get(key);
       if (hit) return hit;

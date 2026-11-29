@@ -1,10 +1,7 @@
 import {
-  DirectionalLight,
-  HemisphereLight,
   Group,
   Object3D,
   OrthographicCamera,
-  PCFShadowMap,
   Raycaster,
   Scene,
   Vector2,
@@ -16,9 +13,10 @@ import type { SceneLooks } from "../shop/wardrobe.ts";
 import { RoomController } from "./controller.ts";
 import { buildFurniture, buildPet } from "./decor.ts";
 import { disposeTree } from "./kit.ts";
+import { setupLighting, setupRenderer } from "./lighting.ts";
 import { PetWanderer } from "./pet.ts";
 import type { Action, Furniture, Pose } from "./plan.ts";
-import { createPrincess, PRESETS, type Princess } from "./princess.ts";
+import { createPrincess, PRESETS, type FocusPart, type Princess } from "./princess.ts";
 import { applyFloor, applyWallpaper, createRoom, disposeObject, ROOM_SIZE } from "./room.ts";
 
 export interface RoomApi {
@@ -27,6 +25,10 @@ export interface RoomApi {
   princessIndex(): number;
   // 換裝與佈置：公主的穿搭、壁紙、地板、家具、寵物。沒指定的部位會回到預設。
   setLooks(looks: SceneLooks): void;
+  // 鏡頭：close 跟著公主拉近，room 看見整個房間；試穿時可以再對準某個身體部位（null 取消）。
+  setZoom(mode: "close" | "room"): void;
+  zoomMode(): "close" | "room";
+  setFocus(part: FocusPart | "room" | null): void;
   // 目前場景裡有什麼（測試與除錯用）
   inspect(): { furniture: string[]; pet: string | null; wallpaper: boolean; floor: string | null };
   getState(): { pose: Pose; furniture: Furniture; x: number; y: number; z: number; busy: boolean };
@@ -44,8 +46,7 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
   if (!renderer.getContext()) return null;
 
   renderer.setClearColor(0x000000, 0);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PCFShadowMap;
+  setupRenderer(renderer, true);
   const canvas = renderer.domElement;
   canvas.style.display = "block";
   canvas.style.width = "100%";
@@ -54,14 +55,7 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
   container.append(canvas);
 
   const scene = new Scene();
-  scene.add(new HemisphereLight(0xffffff, 0xffe3ec, 2.3));
-  const sun = new DirectionalLight(0xffffff, 1.5);
-  sun.position.set(4, 9, 7);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 30 });
-  sun.shadow.bias = -0.0005;
-  scene.add(sun);
+  setupLighting(scene, renderer, { shadows: true });
 
   const room = createRoom();
   scene.add(room.group);
@@ -144,6 +138,24 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
     new Vector3(ROOM_SIZE.minX, H, ROOM_SIZE.maxZ),
   ];
 
+  // 鏡頭構圖（相機座標系）：中心 cx, cy 與半高 halfH；半寬由畫面比例決定。
+  interface Frame {
+    cx: number;
+    cy: number;
+    halfH: number;
+  }
+  const roomBox = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
+  const roomFrame: Frame = { cx: 0, cy: 0, halfH: 1 };
+  const cur: Frame = { cx: 0, cy: 0, halfH: 1 };
+  let aspect = 1;
+  let zoom: "close" | "room" = "close";
+  let focus: FocusPart | "room" | null = null;
+  let snap = true;
+
+  // 各種構圖的半高（世界單位）。公主約 2.1 高。
+  const CLOSE_HALF = 1.55;
+  const FOCUS_HALF: Record<FocusPart, number> = { all: 1.5, head: 0.62, upper: 0.85, lower: 0.95, feet: 0.55 };
+
   function resize(): void {
     const w = container.clientWidth;
     const h = container.clientHeight;
@@ -151,29 +163,57 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w, h, false);
 
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
+    roomBox.minX = Infinity;
+    roomBox.maxX = -Infinity;
+    roomBox.minY = Infinity;
+    roomBox.maxY = -Infinity;
     for (const p of fitPoints) {
       const v = p.clone().applyMatrix4(camera.matrixWorldInverse);
-      minX = Math.min(minX, v.x);
-      maxX = Math.max(maxX, v.x);
-      minY = Math.min(minY, v.y);
-      maxY = Math.max(maxY, v.y);
+      roomBox.minX = Math.min(roomBox.minX, v.x);
+      roomBox.maxX = Math.max(roomBox.maxX, v.x);
+      roomBox.minY = Math.min(roomBox.minY, v.y);
+      roomBox.maxY = Math.max(roomBox.maxY, v.y);
     }
-    const aspect = w / h;
-    const pad = 1.0;
-    let halfW = ((maxX - minX) / 2) * pad;
-    let halfH = ((maxY - minY) / 2) * pad;
+    aspect = w / h;
+    let halfW = (roomBox.maxX - roomBox.minX) / 2;
+    let halfH = (roomBox.maxY - roomBox.minY) / 2;
     if (halfW / halfH > aspect) halfH = halfW / aspect;
     else halfW = halfH * aspect;
-    const cx = (minX + maxX) / 2;
-    const cy = (minY + maxY) / 2;
-    camera.left = cx - halfW;
-    camera.right = cx + halfW;
-    camera.top = cy + halfH;
-    camera.bottom = cy - halfH;
+    roomFrame.cx = (roomBox.minX + roomBox.maxX) / 2;
+    roomFrame.cy = (roomBox.minY + roomBox.maxY) / 2;
+    roomFrame.halfH = halfH;
+    snap = true;
+    updateCamera(0);
+  }
+
+  const viewPoint = new Vector3();
+  function targetFrame(): Frame {
+    if ((zoom === "room" && !focus) || focus === "room") return roomFrame;
+    const part: FocusPart = focus ?? "all";
+    const halfH = focus ? FOCUS_HALF[part] : CLOSE_HALF;
+    viewPoint.copy(princess.anchor(part)).applyMatrix4(camera.matrixWorldInverse);
+    // 不要拉到房間外面：框住的範圍超出房間時就貼著房間邊緣（房間比框還小就置中）
+    const clamp = (c: number, half: number, lo: number, hi: number): number =>
+      half * 2 >= hi - lo ? (lo + hi) / 2 : Math.min(Math.max(c, lo + half), hi - half);
+    const m = 0.4;
+    return {
+      cx: clamp(viewPoint.x, halfH * aspect, roomBox.minX - m, roomBox.maxX + m),
+      cy: clamp(viewPoint.y, halfH, roomBox.minY - m, roomBox.maxY + m),
+      halfH,
+    };
+  }
+
+  function updateCamera(dt: number): void {
+    const t = targetFrame();
+    const k = snap ? 1 : 1 - Math.exp(-dt * 5);
+    snap = false;
+    cur.cx += (t.cx - cur.cx) * k;
+    cur.cy += (t.cy - cur.cy) * k;
+    cur.halfH += (t.halfH - cur.halfH) * k;
+    camera.left = cur.cx - cur.halfH * aspect;
+    camera.right = cur.cx + cur.halfH * aspect;
+    camera.top = cur.cy + cur.halfH;
+    camera.bottom = cur.cy - cur.halfH;
     camera.updateProjectionMatrix();
   }
   const ro = new ResizeObserver(resize);
@@ -218,6 +258,7 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
       if (t >= 1) blinkAt = clock + 2 + Math.random() * 3;
     }
     princess.apply(params, blink);
+    updateCamera(dt);
     if (pet) {
       const p = pet.walker.update(dt);
       pet.obj.position.set(p.x, p.hop, p.z);
@@ -239,6 +280,13 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
       scene.add(princess.root);
     },
     princessIndex: () => index,
+    setZoom(mode): void {
+      zoom = mode;
+    },
+    zoomMode: () => zoom,
+    setFocus(part): void {
+      focus = part;
+    },
     setLooks(next: SceneLooks): void {
       looks = next;
       princess.setLooks(looks);

@@ -1,16 +1,8 @@
-import {
-  CapsuleGeometry,
-  Group,
-  Mesh,
-  MeshStandardMaterial,
-  SphereGeometry,
-  TorusGeometry,
-  type Material,
-  type Object3D,
-} from "three";
+import { Color, Group, Mesh, SphereGeometry, Vector3, type Material, type MeshStandardMaterial, type Object3D } from "three";
 import type { SceneLooks } from "../shop/wardrobe.ts";
 import type { PoseParams } from "./controller.ts";
-import { clearGroup, glossy, mesh, shadowAll } from "./kit.ts";
+import { clearGroup, limbGeometry, mesh, shadowAll, skinMaterial } from "./kit.ts";
+import { deformHead, faceGeometry, faceMaterial, faceTextures, HEAD_R, type FaceSpec, type MouthStyle } from "./face.ts";
 import {
   buildEarrings,
   buildGlasses,
@@ -42,6 +34,8 @@ export interface PrincessPreset {
   faceH: number; // 臉型高
   eyeSize: number;
   eyeGap: number;
+  mouth: MouthStyle;
+  freckles: boolean;
 }
 
 export const PRESETS: PrincessPreset[] = [
@@ -58,6 +52,8 @@ export const PRESETS: PrincessPreset[] = [
     faceH: 1.0,
     eyeSize: 0.034,
     eyeGap: 0.075,
+    mouth: "smile",
+    freckles: false,
   },
   {
     id: "star",
@@ -72,6 +68,8 @@ export const PRESETS: PrincessPreset[] = [
     faceH: 0.96,
     eyeSize: 0.038,
     eyeGap: 0.082,
+    mouth: "open",
+    freckles: true,
   },
   {
     id: "moon",
@@ -86,11 +84,18 @@ export const PRESETS: PrincessPreset[] = [
     faceH: 1.06,
     eyeSize: 0.03,
     eyeGap: 0.07,
+    mouth: "smile",
+    freckles: false,
   },
 ];
 
+// 相機要對準的身體部位（試穿時拉近用）
+export type FocusPart = "all" | "head" | "upper" | "lower" | "feet";
+
 export interface Princess {
   root: Group;
+  // 某個部位目前在世界座標的位置（躺下、坐下時也會跟著動）
+  anchor(part: FocusPart): Vector3;
   preset: PrincessPreset;
   apply(p: PoseParams, blink: number): void;
   // 換裝：沒有指定的部位會穿回公主原本的預設造型（洋裝、小皇冠、娃娃鞋與她自己的髮型）。
@@ -100,12 +105,37 @@ export interface Princess {
 
 const hex = (n: number): string => `#${n.toString(16).padStart(6, "0")}`;
 
+// 這些髮絲垂在身體後方，躺下時要往頭部中心壓扁
+const HAIR_BACK = new Set(["hairLong", "hairBob", "hairBraid", "hairPony", "hairTail", "hairCurl"]);
+// 頭放大一點（Q 版比例），脖子拉長、四肢細長，才有「手辦」的俏皮與優雅。
+const HEAD_SCALE = 1.25;
+const HEAD_Y = 0.93;
+
+// 一隻手：手掌、四根手指（微彎）與拇指。原點在手腕，往下延伸。
+function buildHand(side: number, skin: Material): Group {
+  const hand = new Group();
+  hand.name = "handGroup";
+  const palm = mesh(new SphereGeometry(0.03, 16, 12), skin, "hand");
+  palm.scale.set(1.0, 1.15, 0.62);
+  palm.position.y = -0.026;
+  hand.add(palm);
+  const lens = [0.044, 0.052, 0.048, 0.04];
+  lens.forEach((len, i) => {
+    const f = mesh(limbGeometry(len, 0.0072, 0.0092, 0, 0.5, 10), skin, "finger");
+    f.position.set((i - 1.5) * 0.0148, -0.05 - len / 2 + 0.006, 0.002);
+    f.rotation.x = -0.12 - i * 0.02; // 手指自然微彎
+    hand.add(f);
+  });
+  const thumb = mesh(limbGeometry(0.036, 0.0085, 0.0105, 0, 0.5, 10), skin, "thumb");
+  thumb.position.set(-side * 0.03, -0.03, 0.012);
+  thumb.rotation.set(-0.35, 0, side * 0.55);
+  hand.add(thumb);
+  return hand;
+}
+
 export function createPrincess(preset: PrincessPreset, initial?: SceneLooks): Princess {
-  const skin = glossy(preset.skin, 0.3, 0.5);
-  const eyeMat = glossy(preset.eye, 0.9, 0.2);
-  const white = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
-  const blush = new MeshStandardMaterial({ color: 0xff9aa8, roughness: 0.9, transparent: true, opacity: 0.7 });
-  const mouthMat = new MeshStandardMaterial({ color: 0xc65b6b, roughness: 0.6 });
+  const skin = skinMaterial(preset.skin);
+  const earMat = skinMaterial(new Color(preset.skin).lerp(new Color(0xff9aa6), 0.18).getHex());
 
   // 公主出場時的預設穿著
   const defaults = {
@@ -127,39 +157,49 @@ export function createPrincess(preset: PrincessPreset, initial?: SceneLooks): Pr
   body.add(topSlot, bottomSlot, necklaceSlot);
 
   // ---- 脖子與頭 ----
-  const neck = mesh(new CapsuleGeometry(0.04, 0.1, 4, 10), skin, "neck");
-  neck.position.y = 0.62;
+  const neck = mesh(limbGeometry(0.3, 0.034, 0.041, 0, 0.5, 20), skin, "neck");
+  neck.position.y = 0.66;
   body.add(neck);
 
   const head = new Group();
   head.name = "head";
-  head.position.y = 0.87;
-  head.scale.set(preset.faceW, preset.faceH, 1);
+  head.position.y = HEAD_Y;
+  head.scale.set(preset.faceW * HEAD_SCALE, preset.faceH * HEAD_SCALE, HEAD_SCALE);
   body.add(head);
-  head.add(mesh(new SphereGeometry(0.2, 32, 24), skin, "face"));
+  const skull = new SphereGeometry(HEAD_R, 56, 40);
+  deformHead(skull);
+  head.add(mesh(skull, skin, "face"));
 
-  const eyes: Mesh[] = [];
+  // 耳朵：小小的，耳垂粉粉的
   for (const side of [-1, 1]) {
-    const eye = mesh(new SphereGeometry(preset.eyeSize, 16, 12), eyeMat, "eye");
-    eye.position.set(side * preset.eyeGap, 0.0, 0.176);
-    eye.scale.set(1, 1.3, 0.5);
-    const shine = mesh(new SphereGeometry(0.01, 8, 6), white, "shine");
-    shine.position.set(0.012, 0.016, 0.014);
-    eye.add(shine);
-    head.add(eye);
-    eyes.push(eye);
-
-    const cheek = mesh(new SphereGeometry(0.028, 12, 8), blush, "cheek");
-    cheek.position.set(side * 0.115, -0.055, 0.15);
-    cheek.scale.set(1, 0.7, 0.3);
-    head.add(cheek);
+    const ear = mesh(new SphereGeometry(0.03, 14, 10), earMat, "ear");
+    ear.scale.set(0.42, 1, 0.78);
+    ear.position.set(side * 0.194, -0.03, -0.01);
+    head.add(ear);
   }
-  const mouth = mesh(new TorusGeometry(0.026, 0.0045, 6, 14, Math.PI), mouthMat, "mouth");
-  mouth.rotation.z = Math.PI;
-  mouth.position.set(0, -0.075, 0.185);
-  head.add(mouth);
+
+  // 五官：畫在貼片上。睜眼／半閉／閉眼三張圖，眨眼時切換。
+  const texSpec: FaceSpec = {
+    skin: preset.skin,
+    hair: preset.hair,
+    eye: preset.eye,
+    eyeSize: preset.eyeSize,
+    eyeGap: preset.eyeGap,
+    mouth: preset.mouth,
+    freckles: preset.freckles,
+  };
+  const faceTex = faceTextures(texSpec);
+  let faceMat: MeshStandardMaterial | null = null;
+  if (faceTex) {
+    faceMat = faceMaterial(faceTex.open);
+    const decal = mesh(faceGeometry(), faceMat, "faceDecal");
+    decal.renderOrder = 2;
+    head.add(decal);
+  }
+  let faceState = 0;
 
   const hairSlot = new Group();
+  const hairBack: { m: Mesh; z: number; sz: number }[] = [];
   const glassesSlot = new Group();
   const headwearSlot = new Group();
   const earSlot = new Group();
@@ -172,10 +212,10 @@ export function createPrincess(preset: PrincessPreset, initial?: SceneLooks): Pr
   for (const side of [-1, 1]) {
     const arm = new Group();
     arm.name = side < 0 ? "armL" : "armR";
-    arm.position.set(side * 0.18, 0.47, 0);
-    const upper = mesh(new CapsuleGeometry(0.033, 0.36, 6, 10), skin, "arm");
-    upper.position.y = -0.21;
-    const hand = mesh(new SphereGeometry(0.04, 12, 10), skin, "hand");
+    arm.position.set(side * 0.165, 0.47, 0);
+    const upper = mesh(limbGeometry(0.45, 0.02, 0.034, 0.006, 0.78, 20), skin, "arm");
+    upper.position.y = -0.215;
+    const hand = buildHand(side, skin);
     hand.position.y = -0.43;
     const sleeveSlot = new Group();
     const ringSlot = new Group();
@@ -195,13 +235,13 @@ export function createPrincess(preset: PrincessPreset, initial?: SceneLooks): Pr
   for (const side of [-1, 1]) {
     const thigh = new Group();
     thigh.name = side < 0 ? "thighL" : "thighR";
-    thigh.position.set(side * 0.075, 0, 0);
-    const up = mesh(new CapsuleGeometry(0.052, 0.31, 6, 12), skin, "thigh");
+    thigh.position.set(side * 0.072, 0, 0);
+    const up = mesh(limbGeometry(0.46, 0.037, 0.056, 0.0, 0.3, 24), skin, "thigh");
     up.position.y = -0.215;
     const knee = new Group();
     knee.position.y = -0.43;
-    const low = mesh(new CapsuleGeometry(0.042, 0.33, 6, 12), skin, "shin");
-    low.position.y = -0.21;
+    const low = mesh(limbGeometry(0.46, 0.024, 0.04, 0.007, 0.62, 24), skin, "shin");
+    low.position.y = -0.2;
     const thighPants = new Group();
     const shinPants = new Group();
     const shoeSlot = new Group();
@@ -232,7 +272,14 @@ export function createPrincess(preset: PrincessPreset, initial?: SceneLooks): Pr
   }
 
   function setLooks(l: SceneLooks): void {
-    if (changed("hair", l.hair)) fill(hairSlot, buildHair(l.hair ?? defaults.hair));
+    if (changed("hair", l.hair)) {
+      fill(hairSlot, buildHair(l.hair ?? defaults.hair));
+      // 躺下時垂在背後的髮絲要壓扁，不然會穿進床墊
+      hairBack.length = 0;
+      hairSlot.traverse((o: Object3D) => {
+        if (o instanceof Mesh && HAIR_BACK.has(o.name)) hairBack.push({ m: o, z: o.position.z, sz: o.scale.z });
+      });
+    }
     if (changed("glasses", l.glasses)) {
       clearGroup(glassesSlot);
       if (l.glasses) fill(glassesSlot, buildGlasses(l.glasses, preset.eyeGap));
@@ -281,6 +328,21 @@ export function createPrincess(preset: PrincessPreset, initial?: SceneLooks): Pr
     root,
     preset,
     setLooks,
+    anchor(part: FocusPart): Vector3 {
+      root.updateMatrixWorld(true);
+      switch (part) {
+        case "head":
+          return head.localToWorld(new Vector3(0, 0.05, 0));
+        case "upper":
+          return body.localToWorld(new Vector3(0, 0.3, 0));
+        case "lower":
+          return body.localToWorld(new Vector3(0, -0.2, 0));
+        case "feet":
+          return shoeSlots[0].localToWorld(new Vector3(0, -0.43, 0.04));
+        default:
+          return body.localToWorld(new Vector3(0, 0.1, 0));
+      }
+    },
     apply(p: PoseParams, blink: number): void {
       root.position.set(p.x, p.y, p.z);
       root.rotation.y = p.yaw;
@@ -294,11 +356,26 @@ export function createPrincess(preset: PrincessPreset, initial?: SceneLooks): Pr
       arms[1].rotation.x = p.armR;
       arms[0].rotation.z = 0.08;
       arms[1].rotation.z = -0.08;
+      // 躺下時頭微微抬起（像枕在枕頭上），頭變大後才不會陷進床墊
+      head.position.z = 0.065 * Math.min(1, Math.max(0, (1 - p.skirtFlat) / 0.7));
+      const hairK = Math.max(0.42, p.skirtFlat);
+      for (const h of hairBack) {
+        h.m.position.z = h.z * hairK;
+        h.m.scale.z = h.sz * hairK;
+      }
       if (skirtRef) {
         skirtRef.rotation.x = p.skirtTilt;
         skirtRef.scale.z = p.skirtFlat;
       }
-      for (const e of eyes) e.scale.y = 1.3 * Math.max(0.1, blink);
+      if (faceMat && faceTex) {
+        const next = blink > 0.66 ? 0 : blink > 0.3 ? 1 : 2;
+        if (next !== faceState) {
+          faceState = next;
+          const t = next === 0 ? faceTex.open : next === 1 ? faceTex.half : faceTex.closed;
+          faceMat.map = t;
+          faceMat.emissiveMap = t;
+        }
+      }
     },
     dispose(): void {
       const mats = new Set<Material>();

@@ -43,6 +43,22 @@ export function buildRoomControls(parent: HTMLElement, api: RoomApi, onPrincessC
     actions.append(b);
   }
 
+  const zoomBtn = document.createElement("button");
+  zoomBtn.type = "button";
+  zoomBtn.className = "act zoom";
+  const syncZoom = (): void => {
+    const close = api.zoomMode() === "close";
+    zoomBtn.textContent = close ? "全" : "近";
+    zoomBtn.title = close ? "看整個房間" : "靠近看公主";
+    zoomBtn.setAttribute("aria-label", zoomBtn.title);
+  };
+  zoomBtn.addEventListener("click", () => {
+    api.setZoom(api.zoomMode() === "close" ? "room" : "close");
+    syncZoom();
+  });
+  syncZoom();
+  actions.append(zoomBtn);
+
   const picks = document.createElement("div");
   picks.className = "ctl-group";
   const buttons: HTMLButtonElement[] = [];

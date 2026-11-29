@@ -1,36 +1,80 @@
 // 3D 小工具：材質、基本形狀、星星與愛心輪廓。不碰 DOM，所以可以在 Node 測試裡直接建立物件。
 import {
   BoxGeometry,
+  BufferGeometry,
+  CatmullRomCurve3,
   Color,
   CylinderGeometry,
   DoubleSide,
   ExtrudeGeometry,
+  Float32BufferAttribute,
   Group,
+  LatheGeometry,
+  Matrix4,
   Mesh,
   MeshPhysicalMaterial,
-  MeshStandardMaterial,
   Path,
+  Quaternion,
   Shape,
   SphereGeometry,
   Vector2,
-  type BufferGeometry,
+  Vector3,
   type Material,
   type Object3D,
 } from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-export type ColorInput = number | string;
+export type ColorInput = number | string | Color;
 
-export function glossy(color: ColorInput, clearcoat = 0.45, roughness = 0.45, side = false): MeshPhysicalMaterial {
-  // 收藏手辦般的光澤表面
-  const m = new MeshPhysicalMaterial({ color: new Color(color), roughness, clearcoat, clearcoatRoughness: 0.25 });
+// 淺一點的同色系（布料邊緣的絨光、頭髮的亮部都用它）
+export function lighten(color: ColorInput, amount: number): Color {
+  return new Color(color).lerp(new Color(0xffffff), amount);
+}
+export function darken(color: ColorInput, amount: number): Color {
+  return new Color(color).lerp(new Color(0x000000), amount);
+}
+
+export function glossy(color: ColorInput, clearcoat = 0.6, roughness = 0.35, side = false): MeshPhysicalMaterial {
+  // 收藏手辦般的光澤表面：亮面清漆＋環境反射
+  const m = new MeshPhysicalMaterial({ color: new Color(color), roughness, clearcoat, clearcoatRoughness: 0.12, envMapIntensity: 1.1 });
   if (side) m.side = DoubleSide;
   return m;
 }
 
-export function matte(color: ColorInput, roughness = 0.6, side = false): MeshStandardMaterial {
-  const m = new MeshStandardMaterial({ color: new Color(color), roughness });
+// 布料：霧面但有一圈柔和的絨光（sheen），看起來有布的質感。
+export function matte(color: ColorInput, roughness = 0.62, side = false): MeshPhysicalMaterial {
+  const m = new MeshPhysicalMaterial({
+    color: new Color(color),
+    roughness,
+    sheen: 0.7,
+    sheenRoughness: 0.55,
+    sheenColor: lighten(color, 0.55),
+  });
   if (side) m.side = DoubleSide;
   return m;
+}
+
+// 肌膚：柔和、帶一點暖色的邊緣光，像上了霧面漆的乙烯基手辦。
+export function skinMaterial(color: ColorInput): MeshPhysicalMaterial {
+  return new MeshPhysicalMaterial({
+    color: new Color(color),
+    roughness: 0.52,
+    clearcoat: 0.18,
+    clearcoatRoughness: 0.4,
+    sheen: 1,
+    sheenRoughness: 0.4,
+    sheenColor: new Color(color).lerp(new Color(0xff8a8a), 0.45),
+  });
+}
+
+// 建立 2D 畫布（只有瀏覽器有；Node 測試裡回傳 null，呼叫端要略過貼圖）。
+export function makeCanvas(w: number, h: number): HTMLCanvasElement | null {
+  if (typeof document === "undefined") return null;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  return c;
 }
 
 export function mesh(geo: BufferGeometry, mat: Material, name?: string): Mesh {
@@ -46,13 +90,23 @@ export function put<T extends Object3D>(o: T, x: number, y: number, z: number): 
 }
 
 export function sphere(r: number, mat: Material, name?: string, sx = 1, sy = 1, sz = 1): Mesh {
-  const m = mesh(new SphereGeometry(r, 18, 14), mat, name);
+  // 小球不需要那麼多面：依大小決定細緻度，三角面數省下來給手機
+  const [ws, hs] = r < 0.025 ? [10, 7] : r < 0.06 ? [16, 11] : [24, 16];
+  const m = mesh(new SphereGeometry(r, ws, hs), mat, name);
   m.scale.set(sx, sy, sz);
   return m;
 }
 
 export function box(w: number, h: number, d: number, mat: Material, name?: string): Mesh {
   return mesh(new BoxGeometry(w, h, d), mat, name);
+}
+
+// 圓角方塊：家具與房間的稜角都磨圓，才有「玩具／手辦」的質感。太薄的板子（< 3 公分）維持直角。
+export function rbox(w: number, h: number, d: number, mat: Material, name?: string, radius?: number): Mesh {
+  const small = Math.min(w, h, d);
+  if (small < 0.03) return box(w, h, d, mat, name);
+  const r = Math.min(radius ?? 0.03, small * 0.45);
+  return mesh(new RoundedBoxGeometry(w, h, d, small > 0.09 ? 3 : 2, r), mat, name);
 }
 
 export function cyl(rTop: number, rBottom: number, h: number, mat: Material, segments = 20, name?: string): Mesh {
@@ -144,6 +198,72 @@ export function lensOf(shape: Shape, k: number, mat: Material, name?: string): M
   return flat(lens, 0.004, mat, name);
 }
 
+// 圓頭的旋轉體：肢體、脖子、手指。長度 len（含兩端圓頭），中心在原點，往 y 軸延伸；
+// 兩端半徑 rBottom／rTop，bulge 是在 at（0 在底、1 在頂）附近鼓起的量（小腿肚、二頭肌）。
+export function limbGeometry(len: number, rBottom: number, rTop: number, bulge = 0, at = 0.4, segments = 24): LatheGeometry {
+  const pts: Vector2[] = [];
+  const bodyLen = Math.max(0.0001, len - rBottom - rTop);
+  const base = -len / 2;
+  for (let i = 0; i <= 6; i++) {
+    const a = (i / 6) * (Math.PI / 2);
+    pts.push(new Vector2(Math.sin(a) * rBottom, base + rBottom - Math.cos(a) * rBottom));
+  }
+  for (let i = 1; i <= 10; i++) {
+    const t = i / 10;
+    const r = rBottom + (rTop - rBottom) * t + bulge * Math.exp(-(((t - at) / 0.28) ** 2));
+    pts.push(new Vector2(r, base + rBottom + bodyLen * t));
+  }
+  for (let i = 1; i <= 6; i++) {
+    const a = (i / 6) * (Math.PI / 2);
+    pts.push(new Vector2(Math.cos(a) * rTop, len / 2 - rTop + Math.sin(a) * rTop));
+  }
+  return new LatheGeometry(pts, segments);
+}
+
+// 沿著一條曲線、粗細漸變的管子（頭髮髮束、辮子、緞帶）。radius(t) 的 t 從 0（起點）到 1（尾端）；
+// flat < 1 會壓成扁的髮片。
+export function taperedTube(
+  points: Vector3[],
+  radius: (t: number) => number,
+  opts: { radial?: number; segments?: number; flat?: number } = {},
+): BufferGeometry {
+  const radial = opts.radial ?? 8;
+  const segs = opts.segments ?? 20;
+  const flatK = opts.flat ?? 1;
+  const curve = new CatmullRomCurve3(points, false, "catmullrom", 0.5);
+  const frames = curve.computeFrenetFrames(segs, false);
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const p = curve.getPointAt(t);
+    const n = frames.normals[i];
+    const b = frames.binormals[i];
+    const r = radius(t);
+    for (let j = 0; j <= radial; j++) {
+      const a = (j / radial) * Math.PI * 2;
+      const c = Math.cos(a);
+      const s = Math.sin(a) * flatK;
+      pos.push(p.x + r * (c * n.x + s * b.x), p.y + r * (c * n.y + s * b.y), p.z + r * (c * n.z + s * b.z));
+      uv.push(j / radial, t);
+    }
+  }
+  for (let i = 0; i < segs; i++) {
+    for (let j = 0; j < radial; j++) {
+      const a = i * (radial + 1) + j;
+      const b = a + radial + 1;
+      idx.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  geo.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 export function clearGroup(g: Group): void {
   for (const child of [...g.children]) {
     g.remove(child);
@@ -179,4 +299,83 @@ export function seeded(seed: number): () => number {
     s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
     return s / 4294967296;
   };
+}
+
+// 旋轉體（LatheGeometry）接縫處的頂點是重複的，變形後重算法線會留下一條縫；把兩側法線平均起來。
+export function smoothLathe(geo: LatheGeometry, pointCount: number, segments: number): void {
+  geo.computeVertexNormals();
+  const n = geo.getAttribute("normal");
+  for (let j = 0; j < pointCount; j++) {
+    const a = j;
+    const b = segments * pointCount + j;
+    const x = n.getX(a) + n.getX(b);
+    const y = n.getY(a) + n.getY(b);
+    const z = n.getZ(a) + n.getZ(b);
+    const l = Math.hypot(x, y, z) || 1;
+    n.setXYZ(a, x / l, y / l, z / l);
+    n.setXYZ(b, x / l, y / l, z / l);
+  }
+  n.needsUpdate = true;
+}
+
+// 沿著水平圓周排 n 個相同的小零件（蕾絲花邊、珍珠、鈕釦），合併成單一網格，只花一次繪製。
+// 零件的 +Z 朝外；tilt 讓它往外傾斜（例如花邊微微翹起）。
+export function ringOf(
+  part: BufferGeometry,
+  n: number,
+  radius: number,
+  y: number,
+  mat: Material,
+  name: string,
+  opts: { squashZ?: number; tilt?: number; phase?: number } = {},
+): Mesh {
+  const { squashZ = 1, tilt = 0, phase = 0 } = opts;
+  const parts: BufferGeometry[] = [];
+  const m = new Matrix4();
+  const q = new Quaternion();
+  const qt = new Quaternion();
+  const axisY = new Vector3(0, 1, 0);
+  const axisX = new Vector3(1, 0, 0);
+  for (let i = 0; i < n; i++) {
+    const a = phase + (i / n) * Math.PI * 2;
+    q.setFromAxisAngle(axisY, a);
+    qt.setFromAxisAngle(axisX, tilt);
+    q.multiply(qt);
+    m.compose(new Vector3(Math.sin(a) * radius, y, Math.cos(a) * radius * squashZ), q, new Vector3(1, 1, 1));
+    parts.push(part.clone().applyMatrix4(m));
+  }
+  const merged = mergeGeometries(parts, false) ?? new BufferGeometry();
+  parts.forEach((g) => g.dispose());
+  return mesh(merged, mat, name);
+}
+
+// 鞋身：把單位球依長、寬、高與鞋頭收窄變形。原點在腳踝正下方，鞋頭朝 +Z，底面是平的。
+// len 是腳長、width 是半寬、height 是腳踝處高度，toe 是鞋頭高度比（越小越扁）。
+export function shoeGeometry(len: number, width: number, height: number, toe = 0.5, toeNarrow = 0.3): SphereGeometry {
+  const g = new SphereGeometry(1, 36, 24);
+  const pos = g.getAttribute("position");
+  const nor = g.getAttribute("normal");
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    let y = pos.getY(i);
+    const z = pos.getZ(i);
+    const t = (z + 1) / 2; // 0 腳跟 → 1 鞋頭
+    // 把球的兩端撐鈍一點（超橢圓），鞋頭才圓、腳跟才不尖
+    const rho = Math.sqrt(Math.max(1e-6, 1 - z * z));
+    const blunt = Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(z), 3))) / rho;
+    const w0 = blunt;
+    const w = w0 * width * (1 - toeNarrow * t * t) * (0.86 + 0.14 * Math.sin(Math.PI * Math.min(1, t * 1.05 + 0.1)));
+    const h = height * (1 - (1 - toe) * t * t) * w0;
+    // 底面削平，上緣保持圓潤
+    y = y < 0 ? y * 0.36 : y;
+    const nx = nor.getX(i) / w;
+    const ny = nor.getY(i) / (y < 0 ? h * 0.36 : h);
+    const nz = nor.getZ(i) / (len / 2);
+    const l = Math.hypot(nx, ny, nz) || 1;
+    pos.setXYZ(i, x * w, y * h, z * (len / 2));
+    nor.setXYZ(i, nx / l, ny / l, nz / l);
+  }
+  pos.needsUpdate = true;
+  nor.needsUpdate = true;
+  return g;
 }

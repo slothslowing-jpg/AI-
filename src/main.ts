@@ -12,6 +12,7 @@ import {
   type QuestionKind,
   type ZhuyinSymbol,
 } from "./learning/quiz.ts";
+import type { FocusPart } from "./room/princess.ts";
 import { mountRoom, type RoomApi } from "./room/scene.ts";
 import { createThumbs, type Thumbs } from "./room/thumbs.ts";
 import { buildRoomControls, savedPrincessIndex } from "./room/ui.ts";
@@ -320,7 +321,31 @@ function previewItem(): Item | null {
 
 // 把目前穿的（加上試穿中的）送到 3D 房間
 function applyLooks(): void {
-  roomApi?.setLooks(resolveLooks(state.wardrobe, CATALOG, previewItem()));
+  const item = previewItem();
+  roomApi?.setLooks(resolveLooks(state.wardrobe, CATALOG, item));
+  roomApi?.setFocus(item ? focusFor(item) : null);
+}
+
+// 試穿時鏡頭對準的部位：髮型、眼鏡、頭飾耳環拉到頭，上衣項鍊到上半身，褲裙戒指到下半身，鞋子到腳。
+function focusFor(item: Item): FocusPart | "room" {
+  switch (item.category) {
+    case "hair":
+    case "glasses":
+      return "head";
+    case "top":
+      return "upper";
+    case "pants":
+    case "skirt":
+      return "lower";
+    case "shoes":
+      return "feet";
+    case "jewelry": {
+      const style = (item.look as { style?: string }).style;
+      return style === "necklace" ? "upper" : style === "ring" ? "lower" : "head";
+    }
+    default:
+      return "room"; // 家具、壁紙、地板、寵物：要看整個房間
+  }
 }
 
 function getThumbs(): Thumbs | null {

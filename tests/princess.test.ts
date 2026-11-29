@@ -51,13 +51,13 @@ test("each hair style produces its own hair parts", () => {
   assert.ok(parts("moon").has("hairBun"));
 });
 
-test("standing figure is slender and about 1.9 units tall", () => {
+test("standing figure is slender and about 2.1 units tall (big-headed collectible proportions)", () => {
   const princess = createPrincess(PRESETS[0]);
   const c = new RoomController();
   princess.apply(c.update(1 / 60), 1);
   princess.root.updateMatrixWorld(true);
   const size = new Box3().setFromObject(princess.root).getSize(new Vector3());
-  assert.ok(size.y > 1.7 && size.y < 2.1, `height ${size.y}`);
+  assert.ok(size.y > 1.8 && size.y < 2.35, `height ${size.y}`);
   assert.ok(size.x < 0.9, `width ${size.x}`); // 不會又胖又寬
   princess.dispose();
 });

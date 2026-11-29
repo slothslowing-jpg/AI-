@@ -9,9 +9,11 @@ import {
   Group,
   LatheGeometry,
   Mesh,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
   Shape,
   SphereGeometry,
+  SplineCurve,
   TorusGeometry,
   TubeGeometry,
   Vector2,
@@ -38,10 +40,14 @@ import {
   glossy,
   heartShape,
   lensOf,
+  lighten,
   matte,
   mesh,
   put,
+  ringOf,
   roundedRect,
+  shoeGeometry,
+  smoothLathe,
   sphere,
   starShape,
   type ColorInput,
@@ -60,144 +66,7 @@ function ring(radius: number, tube: number, y: number, mat: Material, name: stri
   return g;
 }
 
-// ====================================================================
-// 髮型（頭部座標，頭的半徑 0.2）
-// ====================================================================
-export function buildHair(look: HairLook): Group {
-  const g = new Group();
-  g.name = "hair";
-  const hair = glossy(look.color, 0.7, 0.35, true);
-  const tie = glossy(look.tie, 0.8, 0.3);
-
-  const cap = mesh(new SphereGeometry(0.215, 28, 16, 0, TAU, 0, 1.2), hair, "hairCap");
-  cap.position.y = 0.01;
-  g.add(cap);
-
-  // 後腦的髮殼：thetaLength 越大，頭髮蓋得越低
-  const shell = (thetaLength: number, radius = 0.222, name = "hairBack"): Mesh => {
-    const m = mesh(new SphereGeometry(radius, 28, 18, 2.4, TAU - 1.6, 0, thetaLength), hair, name);
-    m.position.set(0, 0, -0.005);
-    return m;
-  };
-
-  switch (look.shape) {
-    case "long": {
-      g.add(shell(1.95));
-      const panel = mesh(new CapsuleGeometry(0.15, 0.42, 8, 16), hair, "hairLong");
-      panel.scale.set(1, 1, 0.55);
-      panel.position.set(0, -0.31, -0.13);
-      g.add(panel);
-      break;
-    }
-    case "twin": {
-      g.add(shell(1.95));
-      for (const side of [-1, 1]) {
-        const tail = mesh(new CapsuleGeometry(0.06, 0.3, 8, 12), hair, "hairTail");
-        tail.position.set(side * 0.25, -0.2, -0.04);
-        tail.rotation.z = side * 0.18;
-        const knot = mesh(new SphereGeometry(0.05, 12, 10), tie, "hairTie");
-        knot.position.set(side * 0.22, 0.0, -0.03);
-        g.add(tail, knot);
-      }
-      break;
-    }
-    case "bun": {
-      g.add(shell(1.95));
-      const bun = mesh(new SphereGeometry(0.095, 18, 14), hair, "hairBun");
-      bun.position.set(0, 0.25, -0.03);
-      const band = mesh(new TorusGeometry(0.06, 0.012, 6, 16), tie, "bunBand");
-      band.rotation.x = Math.PI / 2;
-      band.position.set(0, 0.2, -0.03);
-      g.add(bun, band);
-      break;
-    }
-    case "bob": {
-      const s = mesh(new SphereGeometry(0.238, 28, 18, 2.4, TAU - 1.6, 0.2, 1.95), hair, "hairBob");
-      s.position.set(0, -0.02, -0.005);
-      const fringe = mesh(new SphereGeometry(0.221, 20, 10, 0.95, 1.25, 0.8, 0.55), hair, "hairFringe");
-      fringe.position.y = 0.01;
-      g.add(s, fringe);
-      break;
-    }
-    case "ponytail": {
-      g.add(shell(1.95));
-      const tail = mesh(new CapsuleGeometry(0.058, 0.3, 8, 12), hair, "hairPony");
-      tail.position.set(0, -0.0, -0.3);
-      tail.rotation.x = 0.55;
-      const knot = mesh(new SphereGeometry(0.05, 12, 10), tie, "hairTie");
-      knot.position.set(0, 0.15, -0.2);
-      g.add(tail, knot);
-      break;
-    }
-    case "braid": {
-      g.add(shell(1.95));
-      for (let i = 0; i < 6; i++) {
-        const seg = sphere(0.062 - i * 0.004, hair, "hairBraid", 1, 0.95, 1);
-        seg.position.set(i % 2 ? 0.022 : -0.022, -0.12 - i * 0.075, -0.19 - i * 0.008);
-        g.add(seg);
-      }
-      const end = mesh(new SphereGeometry(0.032, 12, 10), tie, "hairTie");
-      end.position.set(0, -0.58, -0.24);
-      g.add(end);
-      break;
-    }
-    case "curly": {
-      g.add(shell(1.5));
-      const rings = [
-        { y: 0.06, r: 0.205, n: 9, s: 0.066 },
-        { y: -0.07, r: 0.22, n: 9, s: 0.07 },
-        { y: -0.2, r: 0.2, n: 8, s: 0.068 },
-      ];
-      for (const row of rings) {
-        for (let i = 0; i < row.n; i++) {
-          const a = 2.7 + (i / (row.n - 1)) * (TAU - 2.2); // 避開正面
-          const c = sphere(row.s, hair, "hairCurl");
-          c.position.set(Math.cos(a) * row.r, row.y, Math.sin(a) * row.r);
-          g.add(c);
-        }
-      }
-      break;
-    }
-    case "sidePony": {
-      g.add(shell(1.95));
-      const tail = mesh(new CapsuleGeometry(0.058, 0.3, 8, 12), hair, "hairPony");
-      tail.position.set(0.26, -0.08, -0.02);
-      tail.rotation.z = -0.28;
-      const knot = mesh(new SphereGeometry(0.05, 12, 10), tie, "hairTie");
-      knot.position.set(0.2, 0.09, -0.01);
-      const bowL = sphere(0.04, tie, "hairBow", 1.4, 0.8, 0.6);
-      bowL.position.set(0.17, 0.15, 0.04);
-      g.add(tail, knot, bowL);
-      break;
-    }
-    case "pixie": {
-      g.add(shell(1.6, 0.225));
-      for (const side of [-1, 1]) {
-        const tuft = sphere(0.05, hair, "hairTuft", 0.9, 1.3, 0.9);
-        tuft.position.set(side * 0.2, -0.04, 0.0);
-        g.add(tuft);
-      }
-      const fringe = mesh(new SphereGeometry(0.222, 20, 10, 0.7, 1.7, 0.7, 0.7), hair, "hairFringe");
-      fringe.position.y = 0.01;
-      g.add(fringe);
-      break;
-    }
-    case "twinBuns": {
-      g.add(shell(1.95));
-      for (const side of [-1, 1]) {
-        const bun = mesh(new SphereGeometry(0.082, 16, 12), hair, "hairBun");
-        bun.position.set(side * 0.15, 0.2, -0.03);
-        const band = mesh(new TorusGeometry(0.052, 0.011, 6, 14), tie, "bunBand");
-        band.rotation.x = Math.PI / 2;
-        band.rotation.z = side * 0.3;
-        band.position.set(side * 0.14, 0.16, -0.03);
-        g.add(bun, band);
-      }
-      break;
-    }
-  }
-  return g;
-}
+export { buildHair } from "./hair.ts";
 
 // ====================================================================
 // 眼鏡
@@ -265,13 +134,38 @@ export function buildGlasses(look: GlassesLook, eyeGap: number): Group {
 // ====================================================================
 // 上衣（身體座標）。軀幹一律用衣服的顏色，胸口不會露出皮膚。
 // ====================================================================
-const TORSO_R = 0.13;
-const TORSO_Y = 0.27;
-const TORSO_HALF = 0.15;
+// 軀幹的側面輪廓（半徑隨高度）：腰細、胸稍寬、肩線圓順，往脖子收窄。
+const TORSO_PROFILE: [number, number][] = [
+  [-0.03, 0.1],
+  [0.02, 0.122],
+  [0.08, 0.112],
+  [0.15, 0.097],
+  [0.23, 0.101],
+  [0.31, 0.109],
+  [0.39, 0.117],
+  [0.455, 0.122],
+  [0.5, 0.11],
+  [0.535, 0.074],
+  [0.565, 0.046],
+];
 function torsoRadius(y: number): number {
-  const d = Math.abs(y - TORSO_Y);
-  if (d <= TORSO_HALF) return TORSO_R;
-  return Math.sqrt(Math.max(0, TORSO_R * TORSO_R - (d - TORSO_HALF) ** 2));
+  const p = TORSO_PROFILE;
+  if (y <= p[0][0]) return p[0][1];
+  for (let i = 1; i < p.length; i++) {
+    if (y <= p[i][0]) {
+      const [y0, r0] = p[i - 1];
+      const [y1, r1] = p[i];
+      return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0);
+    }
+  }
+  return p[p.length - 1][1];
+}
+function torsoGeometry(): LatheGeometry {
+  const curve = new SplineCurve(TORSO_PROFILE.map(([y, r]) => new Vector2(r, y)));
+  const pts = curve.getPoints(64);
+  pts.unshift(new Vector2(0.0001, -0.035));
+  pts.push(new Vector2(0.0001, 0.572));
+  return new LatheGeometry(pts, 44);
 }
 
 // 在軀幹表面撒花紋：條紋是一圈圈的環，圓點與星星貼在前後兩面。
@@ -300,10 +194,62 @@ function decorateTorso(g: Group, pattern: Pattern, color: ColorInput): void {
   });
 }
 
+// 泡泡袖：圓鼓鼓的袖身，袖口收緊並帶有抽褶。k 是整體縮放。
+function puffGeometry(k: number): LatheGeometry {
+  const ctrl: [number, number][] = [
+    [0.028, 0.056],
+    [0.07, 0.05],
+    [0.093, 0.012],
+    [0.09, -0.038],
+    [0.066, -0.088],
+    [0.048, -0.112],
+  ];
+  const pts = new SplineCurve(ctrl.map(([r, y]) => new Vector2(r * k, y * k))).getPoints(22);
+  const seg = 48;
+  const geo = new LatheGeometry(pts, seg);
+  const pos = geo.getAttribute("position");
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i) / k;
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    const gather = Math.min(1, Math.max(0, (-y + 0.02) / 0.1)); // 越靠近袖口褶越明顯
+    const f = 1 - 0.07 * gather * (1 - Math.cos(Math.atan2(z, x) * 10)) * 0.5;
+    pos.setX(i, x * f);
+    pos.setZ(i, z * f);
+  }
+  smoothLathe(geo, pts.length, seg);
+  return geo;
+}
+
+// 荷葉邊袖：兩層波浪形的喇叭袖口
+function flounceGeometry(r0: number, r1: number, drop: number, waves: number): LatheGeometry {
+  const pts = new SplineCurve([new Vector2(r0, 0), new Vector2((r0 + r1) / 2 + 0.006, -drop * 0.55), new Vector2(r1, -drop)]).getPoints(10);
+  const seg = 56;
+  const geo = new LatheGeometry(pts, seg);
+  const pos = geo.getAttribute("position");
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    const depth = Math.min(1, -pos.getY(i) / drop);
+    const w = Math.sin(Math.atan2(z, x) * waves);
+    pos.setY(i, pos.getY(i) + 0.011 * w * depth);
+    const k = 1 + 0.05 * w * depth;
+    pos.setX(i, x * k);
+    pos.setZ(i, z * k);
+  }
+  smoothLathe(geo, pts.length, seg);
+  return geo;
+}
+
 function sleeveFor(look: TopLook): Group[] {
   const main = matte(look.color, 0.55);
-  const trim = matte(look.trim, 0.55);
+  main.sheen = 0.9;
+  const trim = glossy(look.trim, 0.5, 0.45);
+  const lace = matte(lighten(look.color, 0.8), 0.7);
   const out: Group[] = [];
+  const scallop = new SphereGeometry(0.014, 7, 4, 0, TAU, 0, Math.PI * 0.55);
+  scallop.scale(1.2, 0.85, 0.5);
+  scallop.rotateX(Math.PI);
   for (let i = 0; i < 2; i++) {
     const s = new Group();
     s.name = "sleeves";
@@ -311,17 +257,29 @@ function sleeveFor(look: TopLook): Group[] {
       s.add(sphere(r, main, "sleeve", 1, sy, 1));
     };
     const tube = (rTop: number, rBot: number, len: number, y0: number): void => {
-      s.add(put(cyl(rTop, rBot, len, main, 16, "sleeveTube"), 0, y0 - len / 2, 0));
+      const geo = new LatheGeometry(
+        [new Vector2(rBot, -len), new Vector2((rTop + rBot) / 2 + 0.001, -len / 2), new Vector2(rTop, 0)],
+        28,
+      );
+      smoothLathe(geo, 3, 28);
+      const t = mesh(geo, main, "sleeveTube");
+      t.position.y = y0;
+      s.add(t);
     };
     const cuff = (y: number, r: number): void => {
-      const t = mesh(new TorusGeometry(r, 0.0085, 6, 18), trim, "cuff");
+      const t = mesh(new TorusGeometry(r, 0.0085, 8, 24), trim, "cuff");
       t.rotation.x = Math.PI / 2;
       t.position.y = y;
       s.add(t);
     };
+    const puff = (k: number, withLace: boolean): void => {
+      s.add(mesh(puffGeometry(k), main, "sleeve"));
+      cuff(-0.112 * k, 0.049 * k);
+      if (withLace) s.add(ringOf(scallop, 14, 0.052 * k, -0.114 * k, lace, "cuffLace"));
+    };
     switch (look.style) {
       case "dress":
-        joint(0.065);
+        puff(0.78, false);
         break;
       case "tee":
         joint(0.062);
@@ -336,8 +294,7 @@ function sleeveFor(look: TopLook): Group[] {
         cuff(-0.365, 0.046);
         break;
       case "puff":
-        s.add(put(sphere(0.088, main, "sleeve", 1, 1.05, 1), 0, -0.04, 0));
-        cuff(-0.115, 0.047);
+        puff(1, true);
         break;
       case "hoodie":
         joint(0.062);
@@ -350,15 +307,14 @@ function sleeveFor(look: TopLook): Group[] {
         cuff(-0.305, 0.048);
         break;
       case "blouse":
-        joint(0.07);
-        tube(0.055, 0.05, 0.1, -0.02);
-        cuff(-0.115, 0.052);
+        puff(0.92, true);
         break;
       case "ruffle": {
-        const fl = mesh(new CylinderGeometry(0.055, 0.092, 0.09, 18, 1, true), new MeshStandardMaterial({ color: look.color, roughness: 0.55, side: DoubleSide }), "sleeve");
-        fl.position.y = -0.045;
-        s.add(fl);
-        cuff(-0.09, 0.092);
+        const mat = new MeshPhysicalMaterial({ color: look.color, roughness: 0.55, side: DoubleSide, sheen: 0.9, sheenColor: lighten(look.color, 0.5) });
+        s.add(put(mesh(flounceGeometry(0.056, 0.098, 0.085, 9), mat, "sleeve"), 0, -0.004, 0));
+        const inner = new MeshPhysicalMaterial({ color: lighten(look.color, 0.35), roughness: 0.6, side: DoubleSide });
+        s.add(put(mesh(flounceGeometry(0.05, 0.082, 0.07, 9), inner, "sleeveInner"), 0, -0.036, 0));
+        cuff(-0.002, 0.057);
         break;
       }
     }
@@ -373,16 +329,45 @@ export function buildTop(look: TopLook): { body: Group; arms: [Group, Group] } {
   const main = matte(look.color, 0.55);
   const trim = matte(look.trim, 0.55);
 
-  const torso = mesh(new CapsuleGeometry(TORSO_R, 0.3, 8, 18), main, "torso");
-  torso.position.y = TORSO_Y;
+  const torso = mesh(torsoGeometry(), main, "torso");
   torso.scale.set(1, 1, 0.8);
   body.add(torso);
   decorateTorso(body, look.pattern, look.patternColor);
 
   switch (look.style) {
-    case "dress":
-      body.add(ring(0.128, 0.02, 0.08, glossy(look.trim, 0.8, 0.3), "sash", 1));
+    case "dress": {
+      const gold = glossy(look.trim, 0.8, 0.3);
+      body.add(ring(torsoRadius(0.15) + 0.012, 0.016, 0.15, gold, "sash", 0.8));
+      // 領口的蕾絲滾邊與小珍珠
+      body.add(ring(torsoRadius(0.5) + 0.005, 0.0085, 0.5, gold, "lace", 0.8));
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * TAU;
+        const bead = sphere(0.0105, glossy(0xffffff, 1, 0.12), "bead");
+        bead.position.set(Math.sin(a) * (torsoRadius(0.485) + 0.012), 0.485, Math.cos(a) * (torsoRadius(0.485) + 0.012) * 0.8);
+        body.add(bead);
+      }
+      // 胸前的小愛心寶石
+      const gem = flat(heartShape(0.026), 0.012, gold, "bodiceHeart");
+      gem.position.set(0, 0.4, torsoRadius(0.4) * 0.8 + 0.006);
+      body.add(gem);
+      // 背後的大蝴蝶結與緞帶尾巴
+      const bowG = new Group();
+      bowG.name = "backBow";
+      bowG.position.set(0, 0.15, -(torsoRadius(0.15) * 0.8 + 0.02));
+      for (const sd of [-1, 1]) {
+        const wing = sphere(0.044, gold, "bow", 1.4, 0.85, 0.5);
+        wing.position.x = sd * 0.05;
+        wing.rotation.z = sd * 0.35;
+        bowG.add(wing);
+        const tail = box(0.026, 0.13, 0.008, gold, "bowTail");
+        tail.position.set(sd * 0.026, -0.085, -0.006);
+        tail.rotation.z = sd * 0.22;
+        bowG.add(tail);
+      }
+      bowG.add(sphere(0.024, gold, "bowKnot"));
+      body.add(bowG);
       break;
+    }
     case "tee":
       body.add(ring(0.07, 0.012, 0.535, trim, "collar"));
       break;
@@ -526,15 +511,23 @@ export function buildPants(look: PantsLook): BottomParts {
 // ====================================================================
 // 裙子
 // ====================================================================
+// 裙子輪廓控制點 [半徑, 高度]；用平滑曲線加密後才是真正的裙面，裙擺才有自然的喇叭弧度。
 const SKIRT_PROFILE: Record<SkirtLook["shape"], [number, number][]> = {
-  aline: [[0.14, 0], [0.34, -0.5]],
-  mini: [[0.14, 0], [0.25, -0.26]],
-  long: [[0.14, 0], [0.31, -0.78]],
-  pleated: [[0.14, 0], [0.31, -0.38]],
-  ruffle: [[0.14, 0], [0.27, -0.4]],
-  balloon: [[0.14, 0], [0.21, -0.08], [0.27, -0.2], [0.26, -0.3], [0.19, -0.36]],
-  tutu: [[0.14, 0], [0.3, -0.3]],
+  aline: [[0.112, 0.06], [0.135, 0], [0.16, -0.08], [0.2, -0.22], [0.34, -0.5]],
+  mini: [[0.112, 0.06], [0.135, 0], [0.16, -0.07], [0.19, -0.15], [0.25, -0.26]],
+  long: [[0.112, 0.06], [0.135, 0], [0.165, -0.12], [0.2, -0.34], [0.25, -0.56], [0.31, -0.78]],
+  pleated: [[0.112, 0.06], [0.14, 0], [0.17, -0.1], [0.23, -0.24], [0.31, -0.38]],
+  ruffle: [[0.112, 0.06], [0.135, 0], [0.16, -0.09], [0.2, -0.22], [0.27, -0.4]],
+  balloon: [[0.112, 0.06], [0.15, 0], [0.21, -0.08], [0.27, -0.2], [0.26, -0.3], [0.19, -0.36]],
+  tutu: [[0.12, 0.05], [0.3, -0.3]],
 };
+
+function denseProfile(shape: SkirtLook["shape"]): [number, number][] {
+  const ctrl = SKIRT_PROFILE[shape];
+  if (ctrl.length < 3) return ctrl;
+  const curve = new SplineCurve(ctrl.map(([r, y]) => new Vector2(r, y)));
+  return curve.getPoints(28).map((v) => [v.x, v.y] as [number, number]);
+}
 
 function radiusAt(profile: [number, number][], y: number): number {
   for (let i = 1; i < profile.length; i++) {
@@ -545,79 +538,156 @@ function radiusAt(profile: [number, number][], y: number): number {
   return profile[profile.length - 1][0];
 }
 
+// 裙面：旋轉體 + 往內凹的垂墜皺褶（外緣就是輪廓線，所以花紋與花邊貼得上），越靠近下襬褶越深。
+function skirtSurface(profile: [number, number][], opts: { folds: number; amp: number; sharp: boolean; segments: number }): LatheGeometry {
+  const pts = profile.map(([r, y]) => new Vector2(r, y));
+  const geo = new LatheGeometry(pts, opts.segments);
+  const pos = geo.getAttribute("position");
+  const total = -profile[profile.length - 1][1] || 1;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    const depth = Math.min(1, Math.max(0, -pos.getY(i) / total));
+    const phase = Math.atan2(z, x) * opts.folds;
+    // sharp 是百褶裙的三角波，否則是柔和的餘弦
+    const wave = opts.sharp ? Math.abs(((phase / TAU) % 1 + 1) % 1 - 0.5) * 2 : (1 - Math.cos(phase)) / 2;
+    const k = 1 - opts.amp * wave * Math.pow(depth, 0.8);
+    // 腰部跟著軀幹前後壓扁，越往下襬越圓
+    const ez = ezAt(depth);
+    pos.setX(i, x * k);
+    pos.setZ(i, z * k * ez);
+  }
+  smoothLathe(geo, pts.length, opts.segments);
+  return geo;
+}
+
+// 裙子前後方向的壓扁程度：腰部貼著軀幹（扁），下襬是圓的
+const ezAt = (depth: number): number => 0.84 + 0.16 * Math.min(1, Math.max(0, depth) * 1.6);
+
 export function buildSkirt(look: SkirtLook): BottomParts {
   const body = new Group();
   body.name = "bottom";
   const skirt = new Group();
   skirt.name = "skirt";
   skirt.position.y = 0.07;
-  const profile = SKIRT_PROFILE[look.shape];
+  const profile = denseProfile(look.shape);
   const bottom = profile[profile.length - 1];
-  const pts = profile.map(([r, y]) => new Vector2(r, y));
   const pleated = look.shape === "pleated";
-  const mat = new MeshStandardMaterial({ color: look.color, roughness: 0.6, side: DoubleSide, flatShading: pleated });
+  const mat = new MeshPhysicalMaterial({
+    color: look.color,
+    roughness: 0.62,
+    side: DoubleSide,
+    sheen: 0.8,
+    sheenRoughness: 0.5,
+    sheenColor: lighten(look.color, 0.5),
+    flatShading: pleated,
+  });
   const trim = glossy(look.trim, 0.8, 0.3);
   const pat = matte(look.patternColor, 0.6);
 
-  const addCone = (points: Vector2[], segments: number, m: Material, name: string): Mesh => {
-    const geo = new LatheGeometry(points, segments);
-    if (pleated) {
-      const pos = geo.getAttribute("position");
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i);
-        const z = pos.getZ(i);
-        const depth = Math.min(1, -pos.getY(i) / 0.38);
-        const k = 1 + 0.07 * Math.cos(Math.atan2(z, x) * 12) * depth;
-        pos.setX(i, x * k);
-        pos.setZ(i, z * k);
-      }
-      geo.computeVertexNormals();
-    }
-    const m2 = mesh(geo, m, name);
-    skirt.add(m2);
-    return m2;
-  };
-
   if (look.shape === "tutu") {
-    // 三層蓬蓬紗：越下面越長越寬
+    // 三層蓬蓬紗：越下面越長越寬，每一層邊緣有小波浪
     const layers: [number, number][] = [
       [0.32, -0.24],
       [0.37, -0.3],
       [0.42, -0.36],
     ];
     layers.forEach(([r, y], i) => {
-      const layerMat = new MeshStandardMaterial({ color: look.color, roughness: 0.75, side: DoubleSide, transparent: true, opacity: 0.95 - i * 0.05 });
-      addCone([new Vector2(0.14, -0.01 * i), new Vector2(r, y)], 28, layerMat, "skirtCone");
+      const layerMat = new MeshPhysicalMaterial({
+        color: lighten(look.color, i * 0.05),
+        roughness: 0.8,
+        side: DoubleSide,
+        transparent: true,
+        opacity: 0.95 - i * 0.05,
+        sheen: 1,
+        sheenColor: lighten(look.color, 0.6),
+      });
+      const pts: [number, number][] = [
+        [0.12, 0.05 - 0.01 * i],
+        [(0.12 + r) / 2 + 0.01, (0.05 - 0.01 * i + y) / 2 + 0.015],
+        [r, y],
+      ];
+      skirt.add(mesh(skirtSurface(pts, { folds: 12 + i * 2, amp: 0.05, sharp: false, segments: 72 }), layerMat, "skirtCone"));
     });
   } else {
-    addCone(pts, pleated ? 36 : 28, mat, "skirtCone");
+    const shape = look.shape;
+    const geo = skirtSurface(profile, {
+      folds: pleated ? 20 : shape === "balloon" ? 14 : 9,
+      amp: pleated ? 0.09 : shape === "long" ? 0.05 : shape === "balloon" ? 0.03 : 0.035,
+      sharp: pleated,
+      segments: pleated ? 80 : 72,
+    });
+    skirt.add(mesh(geo, mat, "skirtCone"));
   }
 
-  // 腰帶
-  const waist = mesh(new TorusGeometry(0.14, 0.014, 6, 28), trim, "waistband");
+  // 腰帶與正面的小寶石
+  const waist = mesh(new TorusGeometry(0.113, 0.013, 8, 36), trim, "waistband");
   waist.rotation.x = Math.PI / 2;
-  skirt.add(waist);
+  waist.scale.set(1, 1, 1);
+  const wg = new Group();
+  wg.position.y = 0.06;
+  wg.scale.set(1, 1, 0.86);
+  wg.add(waist);
+  skirt.add(wg);
+  skirt.add(put(sphere(0.018, trim, "waistGem", 1, 1, 0.6), 0, 0.06, 0.113 * 0.86 + 0.006));
 
   // 下襬
   const hemR = look.shape === "tutu" ? 0.42 : bottom[0];
   const hemY = look.shape === "tutu" ? -0.36 : bottom[1];
   if (look.shape === "ruffle") {
-    for (const [y, extra] of [[-0.25, 0.01], [-0.4, 0.02]] as const) {
+    for (const [y, extra, waves] of [[-0.25, 0.01, 14], [-0.4, 0.02, 18]] as const) {
       const r = radiusAt(profile, y) + extra;
-      const t = mesh(new TorusGeometry(r, 0.03, 8, 30), mat, "frill");
+      const g = new TorusGeometry(r, 0.03, 10, 72);
+      const pos = g.getAttribute("position");
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const yy = pos.getY(i);
+        const a = Math.atan2(yy, x);
+        pos.setZ(i, pos.getZ(i) + 0.012 * Math.sin(a * waves));
+        const k = 1 + 0.014 * Math.cos(a * waves);
+        pos.setX(i, x * k);
+        pos.setY(i, yy * k);
+      }
+      g.computeVertexNormals();
+      const t = mesh(g, mat, "frill");
       t.rotation.x = Math.PI / 2;
       t.position.y = y;
       skirt.add(t);
     }
-    const hem = mesh(new TorusGeometry(hemR + 0.02, 0.012, 6, 30), trim, "hem");
+    const hem = mesh(new TorusGeometry(hemR + 0.02, 0.012, 6, 36), trim, "hem");
     hem.rotation.x = Math.PI / 2;
     hem.position.y = hemY - 0.03;
     skirt.add(hem);
   } else if (look.shape !== "tutu") {
-    const hem = mesh(new TorusGeometry(hemR, 0.012, 6, 32), trim, "hem");
+    // 襯裙：比外裙略短一截的白紗，從下襬露出來，再接一圈鋸齒蕾絲
+    const petti = ["aline", "mini", "long", "balloon"].includes(look.shape);
+    if (petti) {
+      const lace = new MeshPhysicalMaterial({ color: lighten(look.color, 0.8), roughness: 0.8, side: DoubleSide, sheen: 1, sheenColor: 0xffffff });
+      const slope = (profile[profile.length - 1][0] - profile[profile.length - 2][0]) / (profile[profile.length - 1][1] - profile[profile.length - 2][1]);
+      const drop = look.shape === "balloon" ? 0.03 : 0.05;
+      const top = radiusAt(profile, hemY + 0.07) * 0.9;
+      const inner: [number, number][] = [
+        [top, hemY + 0.07],
+        [bottom[0] * 0.95, hemY - drop * 0.4],
+        [bottom[0] * 0.95 + slope * -drop * 0.8, hemY - drop],
+      ];
+      const pGeo = new LatheGeometry(inner.map(([r, y]) => new Vector2(r, y)), 64);
+      skirt.add(mesh(pGeo, lace, "petticoat"));
+      const scallop = new SphereGeometry(0.022, 8, 5, 0, TAU, 0, Math.PI * 0.6);
+      scallop.scale(1.25, 0.9, 0.45);
+      scallop.rotateX(Math.PI);
+      skirt.add(ringOf(scallop, 34, inner[2][0] + 0.002, inner[2][1] + 0.004, lace, "petticoatLace"));
+    }
+    const hem = mesh(new TorusGeometry(hemR, 0.011, 6, 48), trim, "hem");
     hem.rotation.x = Math.PI / 2;
     hem.position.y = hemY;
     skirt.add(hem);
+    // 下襬的小圓弧蕾絲
+    const scallop = new SphereGeometry(0.02, 8, 5, 0, TAU, 0, Math.PI * 0.55);
+    scallop.scale(1.2, 0.85, 0.5);
+    scallop.rotateX(Math.PI);
+    const n = Math.round(hemR * 100);
+    skirt.add(ringOf(scallop, n, hemR + 0.004, hemY + 0.006, trim, "hemLace"));
   }
 
   // 花紋
@@ -625,21 +695,22 @@ export function buildSkirt(look: SkirtLook): BottomParts {
   if (look.pattern === "stripe") {
     for (const f of [0.2, 0.4, 0.6, 0.8]) {
       const y = -height * f;
-      const r = (look.shape === "tutu" ? 0.14 + (0.3 - 0.14) * f : radiusAt(profile, y)) + 0.004;
-      const t = mesh(new TorusGeometry(r, 0.008, 6, 36), pat, "pattern");
+      const r = (look.shape === "tutu" ? 0.12 + (0.3 - 0.12) * f : radiusAt(profile, y)) + 0.004;
+      const t = mesh(new TorusGeometry(r, 0.008, 6, 48), pat, "pattern");
       t.rotation.x = Math.PI / 2;
       t.position.y = y;
+      t.scale.y = ezAt(-y / (height || 1));
       skirt.add(t);
     }
   } else if (look.pattern !== "none") {
     [0.3, 0.62].forEach((f, row) => {
       const y = -height * f;
-      const r = (look.shape === "tutu" ? 0.14 + (0.3 - 0.14) * f : radiusAt(profile, y)) + 0.008;
+      const r = (look.shape === "tutu" ? 0.12 + (0.3 - 0.12) * f : radiusAt(profile, y)) + 0.008;
       const n = row === 0 ? 8 : 11;
       for (let i = 0; i < n; i++) {
         const a = (i / n) * TAU + row * 0.3;
         const spot = look.pattern === "dots" ? sphere(0.02, pat, "pattern", 1, 1, 0.35) : flat(starShape(0.036), 0.006, pat, "pattern");
-        spot.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+        spot.position.set(Math.cos(a) * r, y, Math.sin(a) * r * ezAt(-y / (height || 1)));
         spot.rotation.y = Math.PI / 2 - a;
         spot.rotation.x = -0.25;
         skirt.add(spot);
@@ -657,96 +728,160 @@ export function buildSkirt(look: SkirtLook): BottomParts {
 // ====================================================================
 export function buildShoes(look: ShoesLook, skin: ColorInput): [Group, Group] {
   const out: Group[] = [];
+  const L = 0.205; // 腳長
+  const W = 0.06; // 腳半寬
+  const ZC = 0.04; // 腳的中心（腳踝前方）
   for (let i = 0; i < 2; i++) {
     const g = new Group();
     g.name = "shoes";
     g.position.y = -0.43;
-    const upper = glossy(look.color, 0.6, 0.4);
+    const upper = glossy(look.color, 0.7, 0.34);
     const sole = matte(look.sole, 0.7);
-    const trim = glossy(look.trim, 0.7, 0.35);
+    const trim = glossy(look.trim, 0.7, 0.3);
     const skinMat = glossy(skin, 0.3, 0.5);
 
-    const foot = (sy: number, sz: number, y = 0, z = 0.04, r = 0.06, mat: Material = upper, name = "shoe"): Mesh => {
-      const m = sphere(r, mat, name, 1, sy, sz);
-      m.position.set(0, y, z);
+    // 鞋面：高度隨鞋頭遞減。upperTop 算出某個 z 位置鞋面的頂點高度，鞋帶、蝴蝶結才貼得上。
+    const Y0 = -0.004;
+    const shoeShape = { h: 0.07, toe: 0.46, narrow: 0.2 };
+    const upperTop = (z: number, y0 = Y0, sh = shoeShape): number => {
+      const zn = Math.max(-0.98, Math.min(0.98, (z - ZC) / (L / 2)));
+      const t = (zn + 1) / 2;
+      return y0 + sh.h * (1 - (1 - sh.toe) * t * t) * Math.sqrt(1 - zn * zn);
+    };
+    const upperOf = (mat: Material, sh = shoeShape, y0 = Y0, name = "shoe"): Mesh => {
+      const m = mesh(shoeGeometry(L, W, sh.h, sh.toe, sh.narrow), mat, name);
+      m.position.set(0, y0, ZC);
       return m;
     };
-    const soleOf = (y = -0.02, sy = 0.2, sz = 1.6, sx = 1.06): Mesh => {
-      const m = sphere(0.06, sole, "sole", sx, sy, sz);
-      m.position.set(0, y, 0.04);
+    const soleOf = (thick = 0.024, y = -0.027, over = 0.01): Mesh => {
+      const m = mesh(shoeGeometry(L + over, W + over * 0.4, thick, 1, 0.34), sole, "sole");
+      m.position.set(0, y, ZC);
       return m;
     };
-    const strap = (z = 0.04, r = 0.052): Mesh => {
-      const t = mesh(new TorusGeometry(r, 0.0075, 6, 16, Math.PI), trim, "strap");
-      t.position.set(0, -0.012, z);
-      t.scale.set(1, 0.6, 1);
+    // 腳踝開口的滾邊
+    const collar = (y = 0.055, r = 0.037, tube = 0.007, mat: Material = trim): Mesh => {
+      const t = mesh(new TorusGeometry(r, tube, 8, 24), mat, "collar");
+      t.rotation.x = Math.PI / 2;
+      t.position.set(0, y, -0.003);
+      t.scale.set(1, 1.1, 1);
       return t;
     };
-    const shaft = (height: number, rTop: number, rBot: number): void => {
-      g.add(put(cyl(rTop, rBot, height, upper, 18, "shaft"), 0, height / 2 - 0.005, 0));
-      const cuff = mesh(new TorusGeometry(rTop, 0.0085, 6, 18), trim, "cuff");
+    // 橫過腳背的帶子
+    const strap = (z = 0.04, tube = 0.0075, mat: Material = trim, y0 = Y0, sh = shoeShape): Mesh => {
+      const top = upperTop(z, y0, sh);
+      const rx = W * 1.02;
+      const t = mesh(new TorusGeometry(rx, tube, 8, 20, Math.PI), mat, "strap");
+      t.position.set(0, y0, z);
+      t.scale.set(1, (top - y0) / rx, 1);
+      return t;
+    };
+    const bowAt = (z: number, y: number, size = 1, mat: Material = trim): Group => {
+      const bw = new Group();
+      bw.name = "shoeBow";
+      bw.position.set(0, y, z);
+      for (const sd of [-1, 1]) {
+        const wing = sphere(0.016 * size, mat, "bow", 1.5, 0.8, 0.75);
+        wing.position.x = sd * 0.014 * size;
+        wing.rotation.z = sd * 0.25;
+        bw.add(wing);
+      }
+      bw.add(sphere(0.008 * size, mat, "bowKnot"));
+      return bw;
+    };
+    const shaft = (height: number, rTop: number, rBot: number, fold = false): void => {
+      const geo = new LatheGeometry(
+        [new Vector2(rBot, -0.005), new Vector2((rBot + rTop) / 2 + 0.002, height / 2), new Vector2(rTop, height - 0.005)].map((v) => v),
+        36,
+      );
+      smoothLathe(geo, 3, 36);
+      const sh = mesh(geo, upper, "shaft");
+      sh.scale.z = 1.05;
+      g.add(sh);
+      const cuff = mesh(new TorusGeometry(rTop, fold ? 0.013 : 0.0085, 8, 28), trim, "cuff");
       cuff.rotation.x = Math.PI / 2;
       cuff.position.y = height - 0.005;
       g.add(cuff);
+      // 側邊的小扣環
+      const buckle = mesh(new TorusGeometry(0.009, 0.0028, 6, 14), trim, "buckle");
+      buckle.position.set(rTop * 0.97 * (i === 0 ? -1 : 1), height * 0.55, 0.012);
+      buckle.rotation.y = Math.PI / 2;
+      g.add(buckle);
     };
 
     switch (look.type) {
       case "flat":
-        g.add(foot(0.55, 1.55), soleOf(), strap());
+        g.add(upperOf(upper), soleOf(), strap(0.03), collar(), bowAt(0.085, upperTop(0.085) + 0.004, 0.95));
         break;
-      case "sneaker":
-        g.add(foot(0.75, 1.55), soleOf(-0.026, 0.3, 1.62, 1.1));
-        g.add(put(sphere(0.052, sole, "toeCap", 1.0, 0.7, 0.8), 0, -0.004, 0.092));
-        g.add(put(sphere(0.045, upper, "collar", 1, 0.55, 1), 0, 0.022, -0.005));
-        for (const z of [0.02, 0.05, 0.08]) g.add(put(box(0.07, 0.006, 0.008, trim, "lace"), 0, 0.03 - (z - 0.02) * 0.1, z));
+      case "sneaker": {
+        const sh = { h: 0.078, toe: 0.52, narrow: 0.18 };
+        g.add(upperOf(upper, sh), soleOf(0.034, -0.026, 0.014), collar(0.058, 0.037, 0.011, upper));
+        g.add(put(sphere(0.036, sole, "toeCap", 1.45, 0.5, 0.95), 0, upperTop(0.112, Y0, sh) - 0.02, 0.112));
+        for (const z of [0.01, 0.035, 0.06]) {
+          const lace = box(0.075, 0.006, 0.009, trim, "lace");
+          lace.position.set(0, upperTop(z, Y0, sh) + 0.002, z);
+          lace.rotation.x = -0.28;
+          g.add(lace);
+        }
+        g.add(put(box(0.02, 0.03, 0.006, trim, "heelTab"), 0, 0.04, -0.062));
         break;
+      }
       case "ankleBoot":
-        g.add(foot(0.7, 1.5), soleOf(-0.026, 0.3, 1.6, 1.08));
-        shaft(0.12, 0.052, 0.05);
+        g.add(upperOf(upper, { h: 0.075, toe: 0.48, narrow: 0.2 }), soleOf(0.03, -0.026, 0.012));
+        shaft(0.155, 0.05, 0.047);
         break;
       case "longBoot":
-        g.add(foot(0.7, 1.5), soleOf(-0.026, 0.3, 1.6, 1.08));
-        shaft(0.3, 0.054, 0.05);
+        g.add(upperOf(upper, { h: 0.075, toe: 0.48, narrow: 0.2 }), soleOf(0.03, -0.026, 0.012));
+        shaft(0.3, 0.056, 0.048, true);
         break;
       case "slipper": {
         // 開放式拖鞋：露出腳背與腳趾，只有一條絨毛帶
-        g.add(foot(0.5, 1.5, 0, 0.04, 0.056, skinMat, "foot"));
-        const base = foot(0.18, 1.62, -0.022, 0.04, 0.06, upper, "shoe");
-        base.scale.x = 1.06;
-        g.add(base);
-        const band = sphere(0.06, upper, "slipperBand", 1.0, 0.6, 0.55);
-        band.position.set(0, 0.002, 0.065);
+        const bare = { h: 0.052, toe: 0.4, narrow: 0.3 };
+        const foot = upperOf(skinMat, bare, -0.002, "foot");
+        g.add(foot, soleOf(0.022, -0.024, 0.012));
+        const band = mesh(new TorusGeometry(0.052, 0.016, 10, 22, Math.PI), upper, "slipperBand");
+        band.position.set(0, -0.004, 0.07);
+        band.scale.set(1, (upperTop(0.07, -0.002, bare) - -0.004) / 0.052 + 0.2, 1);
         g.add(band);
-        g.add(put(sphere(0.012, trim, "pom"), 0, 0.03, 0.07));
+        // 絨毛：沿著帶子排一圈小圓球
+        for (let k = 0; k <= 8; k++) {
+          const a = (k / 8) * Math.PI;
+          const tuft = sphere(0.0105, trim, "fluff");
+          tuft.position.set(Math.cos(a) * 0.052, -0.004 + Math.sin(a) * 0.052 * band.scale.y, 0.07);
+          g.add(tuft);
+        }
+        g.add(put(sphere(0.013, trim, "pom"), 0, upperTop(0.07, -0.002, bare) + 0.018, 0.075));
         break;
       }
       case "heel": {
         const body = new Group();
-        body.rotation.x = 0.4;
-        body.position.y = 0.04;
-        const toe = foot(0.45, 1.8, 0, 0.055, 0.052);
-        toe.scale.x = 0.9;
-        body.add(toe, put(sphere(0.012, trim, "gem"), 0, 0.018, 0.1));
+        body.rotation.x = 0.42;
+        body.position.y = 0.03;
+        const sh = { h: 0.05, toe: 0.4, narrow: 0.52 };
+        const toe = upperOf(upper, sh, 0);
+        toe.scale.set(0.92, 1, 1);
+        const insole = mesh(shoeGeometry(L + 0.006, W * 0.92, 0.016, 1, 0.52), sole, "sole");
+        insole.position.set(0, -0.018, ZC);
+        body.add(toe, insole, collar(0.04, 0.034, 0.006), bowAt(0.1, 0.038, 0.75), put(sphere(0.011, trim, "gem"), 0, 0.044, 0.1));
         g.add(body);
-        g.add(put(cyl(0.011, 0.016, 0.075, sole, 10, "heelStick"), 0, -0.012, -0.012));
+        g.add(put(cyl(0.009, 0.0145, 0.082, sole, 12, "heelStick"), 0, 0.007, -0.04));
         break;
       }
       case "sandal": {
-        g.add(foot(0.45, 1.5, 0, 0.04, 0.056, skinMat, "foot"));
-        const base = foot(0.14, 1.6, -0.022, 0.04, 0.06, upper, "shoe");
-        base.scale.x = 1.06;
-        g.add(base, strap(0.025, 0.05), strap(0.065, 0.046));
-        const ankle = mesh(new TorusGeometry(0.046, 0.0065, 6, 16), trim, "strap");
+        const bare = { h: 0.046, toe: 0.35, narrow: 0.28 };
+        g.add(upperOf(skinMat, bare, -0.004, "foot"), soleOf(0.018, -0.026, 0.012));
+        g.add(strap(0.025, 0.0065, trim, -0.004, bare), strap(0.07, 0.006, trim, -0.004, bare));
+        const ankle = mesh(new TorusGeometry(0.0315, 0.005, 6, 18), trim, "strap");
         ankle.rotation.x = Math.PI / 2;
-        ankle.position.y = 0.035;
-        g.add(ankle);
+        ankle.position.set(0, 0.034, -0.004);
+        g.add(ankle, put(sphere(0.011, trim, "gem"), 0, upperTop(0.025) + 0.006, 0.025));
         break;
       }
-      case "platform":
-        g.add(foot(0.6, 1.45, 0.045, 0.04, 0.058));
-        g.add(put(sphere(0.062, sole, "sole", 1.1, 0.5, 1.6), 0, -0.012, 0.04));
-        g.add(strap(0.04, 0.054));
+      case "platform": {
+        const sh = { h: 0.062, toe: 0.46, narrow: 0.2 };
+        g.add(upperOf(upper, sh, 0.028), soleOf(0.058, -0.017, 0.016));
+        g.add(collar(0.07, 0.037, 0.007), strap(0.035, 0.007, trim, 0.028, sh));
         break;
+      }
     }
     out.push(g);
   }

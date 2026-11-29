@@ -6,17 +6,18 @@ import {
   Group,
   LatheGeometry,
   Mesh,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
   TorusGeometry,
   Vector2,
   type Material,
 } from "three";
 import { FURNITURE_KINDS, type FurnitureLook, type PetLook } from "../shop/catalog.ts";
-import { box, cyl, flat, glossy, heartShape, matte, mesh, seeded, shadowAll, sphere, starShape } from "./kit.ts";
+import { cyl, flat, glossy, heartShape, lighten, matte, mesh, rbox, seeded, shadowAll, sphere, starShape } from "./kit.ts";
 
 // 小幫手：加上盒子／圓柱／球並放到位置（y 是中心高度）
 function B(g: Group, w: number, h: number, d: number, x: number, y: number, z: number, mat: Material, name = "part"): Mesh {
-  const m = box(w, h, d, mat, name);
+  const m = rbox(w, h, d, mat, name);
   m.position.set(x, y, z);
   g.add(m);
   return m;
@@ -225,7 +226,7 @@ export function buildFurniture(look: FurnitureLook): Group {
       tent.rotation.y = Math.PI / 4;
       tent.position.y = 0.67;
       g.add(tent);
-      const flap = box(0.46, 0.95, 0.02, new MeshStandardMaterial({ color: look.accent, roughness: 0.8 }), "flap");
+      const flap = rbox(0.46, 0.95, 0.02, new MeshStandardMaterial({ color: look.accent, roughness: 0.8 }), "flap");
       flap.position.set(0, 0.5, 0.36);
       flap.rotation.x = -0.45;
       g.add(flap);
@@ -352,8 +353,16 @@ export function buildFurniture(look: FurnitureLook): Group {
 export function buildPet(look: PetLook): Group {
   const g = new Group();
   g.name = `pet-${look.kind}`;
-  const body = glossy(look.color, 0.35, 0.5);
-  const acc = glossy(look.accent, 0.3, 0.55);
+  // 毛茸茸：沒有塑膠的反光，邊緣有一圈柔和的絨毛光暈
+  const fur = (color: string): MeshPhysicalMaterial => {
+    const m = matte(color, 0.85);
+    m.sheen = 1;
+    m.sheenRoughness = 0.35;
+    m.sheenColor = lighten(color, 0.55);
+    return m;
+  };
+  const body = fur(look.color);
+  const acc = fur(look.accent);
   const dark = glossy(0x2a2433, 0.8, 0.25);
   const pink = glossy(0xff9aa8, 0.3, 0.5);
   const orange = glossy(0xff9a3c, 0.4, 0.5);
@@ -363,8 +372,9 @@ export function buildPet(look: PetLook): Group {
   };
   const eyes = (y: number, z: number, gap = 0.055, r = 0.02): void => {
     for (const s of [-1, 1]) {
-      S(g, r, s * gap, y, z, dark, 1, 1.15, 0.6, "eye");
-      S(g, r * 0.35, s * gap + 0.005, y + r * 0.45, z + r * 0.45, glossy(0xffffff, 0.9, 0.1), 1, 1, 1, "shine");
+      S(g, r * 1.12, s * gap, y, z, dark, 1, 1.2, 0.6, "eye");
+      S(g, r * 0.42, s * gap + 0.006, y + r * 0.5, z + r * 0.5, glossy(0xffffff, 0.9, 0.1), 1, 1, 1, "shine");
+      S(g, r * 0.2, s * gap - 0.006, y - r * 0.4, z + r * 0.5, glossy(0xffffff, 0.9, 0.1), 1, 1, 1, "shine");
     }
   };
   const feet = (z = 0.07, gap = 0.1, mat: Material = body): void => {

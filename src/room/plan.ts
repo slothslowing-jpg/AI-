@@ -32,7 +32,7 @@ export const WALK_SPEED = 2.4;
 // 床：長邊沿 z 軸，床頭靠後牆；人躺下時頭朝 -z，剛好順著床的方向。
 export const BED = { x: -4.0, z: -1.7, width: 1.8, length: 2.6, top: 0.5 };
 export const BED_ACCESS = { x: -2.8, z: -1.5 };
-export const BED_SPOT = { x: -4.0, y: BED.top, z: -1.8, yaw: 0 };
+export const BED_SPOT = { x: -4.0, y: BED.top, z: -1.66, yaw: 0 };
 
 // 沙發：靠後牆，面向 +z；坐下時腳朝前。
 export const SOFA = { x: 3.2, z: -2.475, width: 2.6, depth: 1.05, seatTop: 0.42 };
