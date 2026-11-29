@@ -13,6 +13,7 @@ import {
 } from "./learning/quiz.ts";
 import type { FocusPart } from "./room/princess.ts";
 import { mountRoom, type RoomApi } from "./room/scene.ts";
+import { createTraceBoard } from "./trace.ts";
 import { createThumbs, type Thumbs } from "./room/thumbs.ts";
 import { buildRoomControls, savedPrincessIndex } from "./room/ui.ts";
 import shopData from "../content/shop.json";
@@ -30,10 +31,14 @@ const WARDROBE_KEY = "zhuyin.wardrobe";
 const CATALOG = buildCatalog(shopData as unknown as RawShop);
 const LEVELS: Level[] = ["初階", "中階", "高階"];
 
-type View = "quiz" | "spell" | "shop";
+type View = "learn" | "trace" | "quiz" | "shop";
+type LearnMode = "symbols" | "spell";
 
 interface State {
   view: View;
+  learnMode: LearnMode; // 認識注音、拼音：看符號表，或拼音
+  picked: number; // 認識注音：目前點的符號（ALL 的索引）
+  traceIndex: number; // 描注音：目前要描的符號（ALL 的索引）
   initial: string | null; // 認識拼音：目前選的聲母
   final: string; // 認識拼音：目前選的韻母
   level: Level;
@@ -94,7 +99,10 @@ function speak(text: string): void {
 
 // ---------- 狀態 ----------
 const state: State = {
-  view: "quiz",
+  view: "learn",
+  learnMode: "symbols",
+  picked: 0,
+  traceIndex: 0,
   initial: "ㄅ",
   final: "ㄚ",
   level: "初階",
@@ -124,7 +132,7 @@ function startSession(): void {
 
 function autoSpeak(): void {
   const q = state.questions[state.index];
-  if (q) speak(q.target.symbol);
+  if (q && state.view === "quiz") speak(q.target.symbol);
 }
 
 // ---------- 畫面 ----------
@@ -182,8 +190,9 @@ function render(): void {
   tabs.append(
     tabGroup<View>(
       [
+        { value: "learn", label: "認識注音、拼音" },
+        { value: "trace", label: "描注音" },
         { value: "quiz", label: "測驗" },
-        { value: "spell", label: "認識拼音" },
         { value: "shop", label: "商店" },
       ],
       state.view,
@@ -197,6 +206,21 @@ function render(): void {
       },
     ),
   );
+  if (state.view === "learn") {
+    tabs.append(
+      tabGroup<LearnMode>(
+        [
+          { value: "symbols", label: "注音" },
+          { value: "spell", label: "拼音" },
+        ],
+        state.learnMode,
+        (m) => {
+          state.learnMode = m;
+          render();
+        },
+      ),
+    );
+  }
   if (state.view === "quiz") {
     tabs.append(
       tabGroup(
@@ -211,8 +235,13 @@ function render(): void {
   }
   quizRoot.append(tabs);
 
-  if (state.view === "spell") {
-    renderSpell();
+  if (state.view === "learn") {
+    if (state.learnMode === "spell") renderSpell();
+    else renderSymbols();
+    return;
+  }
+  if (state.view === "trace") {
+    renderTrace();
     return;
   }
   if (state.view === "shop") {
@@ -369,6 +398,80 @@ function renderShopView(): void {
       applyLooks();
     },
   });
+}
+
+// ---------- 認識注音：點符號，看它、聽它 ----------
+function renderSymbols(): void {
+  const cur = ALL[state.picked];
+
+  const big = el("div", "slot slot-result");
+  big.append(el("div", "slot-zhuyin", cur.symbol), el("div", "slot-kind", cur.type));
+  const hear = el("button", "speak-btn", "聽聽看");
+  hear.type = "button";
+  hear.addEventListener("click", () => speak(cur.symbol));
+  const row = el("div", "syllable-row");
+  row.append(big, hear);
+
+  const group = (type: ZhuyinSymbol["type"], className: string): HTMLElement => {
+    const wrap = el("div", `chips ${className}`);
+    ALL.forEach((s, i) => {
+      if (s.type !== type) return;
+      const b = el("button", `chip compact ${type === "韻母" ? "rime" : ""}`.trim(), s.symbol);
+      b.type = "button";
+      if (i === state.picked) b.classList.add("selected");
+      b.addEventListener("click", () => {
+        state.picked = i;
+        render();
+        speak(s.symbol);
+      });
+      wrap.append(b);
+    });
+    return wrap;
+  };
+
+  quizRoot.append(row, group("聲母", "initials"), group("韻母", "rimes"));
+}
+
+// ---------- 描注音：照著淡淡的符號描 ----------
+function renderTrace(): void {
+  const cur = ALL[state.traceIndex];
+  const HINT = "照著粉紅虛線描描看";
+  const feedback = el("div", "feedback", HINT);
+  feedback.setAttribute("aria-live", "polite");
+
+  const board = createTraceBoard(cur.symbol, (score) => {
+    if (score?.passed) {
+      feedback.className = "feedback good";
+      feedback.textContent = "描得真棒！";
+    } else {
+      feedback.className = "feedback";
+      feedback.textContent = score ? "再描一點點，照著虛線走" : HINT;
+    }
+  });
+  const stage = el("div", "trace-stage");
+  stage.append(board.element);
+
+  const move = (step: number): void => {
+    state.traceIndex = (state.traceIndex + step + ALL.length) % ALL.length;
+    render();
+  };
+  const button = (text: string, className: string, onClick: () => void, label?: string): HTMLButtonElement => {
+    const b = el("button", className, text);
+    b.type = "button";
+    if (label) b.setAttribute("aria-label", label);
+    b.addEventListener("click", onClick);
+    return b;
+  };
+  const controls = el("div", "trace-controls");
+  controls.append(
+    button("‹", "ghost-btn", () => move(-1), "上一個"),
+    el("div", "trace-cur", cur.symbol),
+    button("›", "ghost-btn", () => move(1), "下一個"),
+    button("聽聽看", "speak-btn", () => speak(cur.symbol)),
+    button("清除", "ghost-btn wide", () => board.clear()),
+  );
+
+  quizRoot.append(stage, feedback, controls);
 }
 
 // ---------- 認識拼音：聲母＋韻母拼讀 ----------
