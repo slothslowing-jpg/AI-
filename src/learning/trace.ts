@@ -1,48 +1,61 @@
-// 描注音：判斷小朋友描得像不像。只做純計算，畫布相關的程式在 src/trace.ts。
+// 描注音：判斷小朋友這一筆畫得像不像。只做純計算，畫布與動畫在 src/trace.ts。
+import { dist, pathLength, resample, type Point } from "./path.ts";
 
-export interface TraceScore {
-  coverage: number; // 符號的筆畫被描到的比例
-  precision: number; // 畫出來的線落在符號附近的比例
+export interface StrokeScore {
+  startOk: boolean; // 從正確的一頭開始畫
+  endOk: boolean; // 在正確的一頭收筆
+  coverage: number; // 這一筆的路線被畫到的比例
+  precision: number; // 畫出來的線落在路線附近的比例
   passed: boolean;
 }
 
-export const PASS_COVERAGE = 0.55;
-export const PASS_PRECISION = 0.55;
+// 座標單位與筆畫資料相同（0～100 的方格）。給小朋友的手指留很寬的範圍。
+export const TOLERANCE = {
+  start: 26, // 起筆離起點多遠以內
+  end: 30, // 收筆離終點多遠以內
+  near: 15, // 算「在路線上」的距離
+  coverage: 0.8,
+  precision: 0.8,
+  minLengthRatio: 0.4, // 畫的長度至少要有標準筆畫的這個比例（點一下不算一筆）
+};
 
-// 把 RGBA 像素的透明度轉成遮罩（1 = 有東西）。
-export function maskFromAlpha(rgba: ArrayLike<number>, threshold: number): Uint8Array {
-  const n = Math.floor(rgba.length / 4);
-  const mask = new Uint8Array(n);
-  for (let i = 0; i < n; i++) mask[i] = rgba[i * 4 + 3] > threshold ? 1 : 0;
-  return mask;
+function nearestDistance(p: Point, pts: readonly Point[]): number {
+  let best = Infinity;
+  for (const q of pts) {
+    const d = dist(p, q);
+    if (d < best) best = d;
+  }
+  return best;
 }
 
-// glyph：符號本身；near：符號加粗一圈（筆寬的範圍）；pen：小朋友畫的線。三張遮罩要一樣大。
-export function scoreTrace(
-  glyph: ArrayLike<number>,
-  near: ArrayLike<number>,
-  pen: ArrayLike<number>,
-): TraceScore {
-  if (glyph.length !== near.length || glyph.length !== pen.length) {
-    throw new RangeError("masks must be the same size");
-  }
-  let glyphCount = 0;
-  let glyphHit = 0;
-  let penCount = 0;
-  let penNear = 0;
-  for (let i = 0; i < glyph.length; i++) {
-    const g = glyph[i] ? 1 : 0;
-    const p = pen[i] ? 1 : 0;
-    glyphCount += g;
-    penCount += p;
-    if (g && p) glyphHit += 1;
-    if (p && near[i]) penNear += 1;
-  }
-  const coverage = glyphCount ? glyphHit / glyphCount : 0;
-  const precision = penCount ? penNear / penCount : 0;
+// expected：標準筆畫的中心線；drawn：小朋友畫的點（照畫的順序）。
+export function scoreStroke(expected: readonly Point[], drawn: readonly Point[]): StrokeScore {
+  const empty: StrokeScore = { startOk: false, endOk: false, coverage: 0, precision: 0, passed: false };
+  if (expected.length < 2 || drawn.length < 2) return empty;
+  if (pathLength(drawn) < pathLength(expected) * TOLERANCE.minLengthRatio) return empty;
+
+  const exp = resample(expected, 3);
+  const drw = resample(drawn, 3);
+  const expStart = exp[0];
+  const expEnd = exp[exp.length - 1];
+  const drwStart = drw[0];
+  const drwEnd = drw[drw.length - 1];
+
+  // 方向：起筆比較靠近標準的起點，而不是終點（橫線從右畫到左就會被擋下來）。
+  const startOk =
+    dist(drwStart, expStart) <= TOLERANCE.start && dist(drwStart, expStart) <= dist(drwStart, expEnd);
+  const endOk = dist(drwEnd, expEnd) <= TOLERANCE.end;
+
+  const covered = exp.filter((p) => nearestDistance(p, drw) <= TOLERANCE.near).length;
+  const onPath = drw.filter((p) => nearestDistance(p, exp) <= TOLERANCE.near).length;
+  const coverage = covered / exp.length;
+  const precision = onPath / drw.length;
+
   return {
+    startOk,
+    endOk,
     coverage,
     precision,
-    passed: glyphCount > 0 && penCount > 0 && coverage >= PASS_COVERAGE && precision >= PASS_PRECISION,
+    passed: startOk && endOk && coverage >= TOLERANCE.coverage && precision >= TOLERANCE.precision,
   };
 }

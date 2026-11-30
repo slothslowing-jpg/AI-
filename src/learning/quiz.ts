@@ -78,6 +78,24 @@ export interface GradeResult {
   coinDelta: number;
 }
 
+// 連一連、描一描這類「其他題型」：答對 +1、答錯 0（暫定，見 content/rules.json）。
+export function gradeOther(correct: boolean): GradeResult {
+  const c = RULES.coins;
+  return { correct, coinDelta: correct ? c.perCorrectOtherAnswer : c.perWrongOtherAnswer };
+}
+
+// 從題庫抽 count 個符號：同一輪內不重複，用完後重新洗牌（描一描用）。
+export function pickSymbols(pool: readonly ZhuyinSymbol[], count: number, rng: Rng = Math.random): ZhuyinSymbol[] {
+  if (pool.length === 0) throw new RangeError("empty pool");
+  const out: ZhuyinSymbol[] = [];
+  let order: ZhuyinSymbol[] = [];
+  while (out.length < count) {
+    if (order.length === 0) order = shuffle(pool, rng);
+    out.push(order.shift() as ZhuyinSymbol);
+  }
+  return out;
+}
+
 // 聽音題：答對 +1、答錯 -5；其他題型：答對 +1、答錯 0（暫定，見 content/rules.json）。
 export function gradeAnswer(question: Question, chosen: string): GradeResult {
   const correct = chosen === question.answer;

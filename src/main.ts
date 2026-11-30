@@ -5,15 +5,18 @@ import { applyCoinDelta } from "./economy/coins.ts";
 import { buildSyllable, validInitials, type FinalRule } from "./learning/syllables.ts";
 import {
   gradeAnswer,
+  gradeOther,
   makeSession,
+  pickSymbols,
   poolFor,
   type Level,
   type Question,
   type ZhuyinSymbol,
 } from "./learning/quiz.ts";
+import { isMatch, makeConnectRounds, type ConnectRound } from "./learning/connect.ts";
 import type { FocusPart } from "./room/princess.ts";
 import { mountRoom, type RoomApi } from "./room/scene.ts";
-import { createTraceBoard } from "./trace.ts";
+import { createTraceBoard, type TraceBoard, type TraceEvent } from "./trace.ts";
 import { createThumbs, type Thumbs } from "./room/thumbs.ts";
 import { buildRoomControls, savedPrincessIndex } from "./room/ui.ts";
 import shopData from "../content/shop.json";
@@ -24,8 +27,12 @@ import { buy, isWorn, parse, resolveLooks, serialize, takeOff, wear, type Wardro
 const ALL = (zhuyinData as unknown as { symbols: ZhuyinSymbol[] }).symbols;
 const FINAL_RULES = (syllableData as unknown as { finals: FinalRule[] }).finals;
 const INITIALS = ALL.filter((s) => s.type === "聲母");
-const SESSION_LENGTH = 10;
+const SESSION_LENGTH = 10; // 聽一聽：一局幾題
+const CONNECT_ROUNDS = 4; // 連一連：一局幾輪
+const CONNECT_PAIRS = 3; // 連一連：每輪連幾組
+const DRILL_LENGTH = 5; // 描一描：一局幾個符號
 const NEXT_DELAY_MS = 1300;
+const CONNECT_DELAY_MS = 1000;
 const COIN_KEY = "zhuyin.coins";
 const WARDROBE_KEY = "zhuyin.wardrobe";
 const CATALOG = buildCatalog(shopData as unknown as RawShop);
@@ -33,6 +40,21 @@ const LEVELS: Level[] = ["初階", "中階", "高階"];
 
 type View = "learn" | "trace" | "quiz" | "shop";
 type LearnMode = "symbols" | "spell";
+type QuizMode = "listen" | "connect" | "trace"; // 測驗的三種玩法：聽一聽、連一連、描一描
+
+interface ConnectState {
+  rounds: ConnectRound[];
+  round: number;
+  matched: boolean[]; // 這一輪，第 i 個聲音連好了沒
+  missed: boolean[]; // 這一輪，第 i 個聲音連錯過沒（連錯過的，連對時不給金幣）
+  firstTry: number; // 整局一次就連對的組數
+}
+
+interface DrillState {
+  symbols: ZhuyinSymbol[];
+  index: number;
+  passed: number; // 整局描完的符號數
+}
 
 interface State {
   view: View;
@@ -42,9 +64,12 @@ interface State {
   initial: string | null; // 認識拼音：目前選的聲母
   final: string; // 認識拼音：目前選的韻母
   level: Level;
-  questions: Question[];
+  mode: QuizMode | null; // null = 還在選單，還沒選玩法
+  questions: Question[]; // 聽一聽
   index: number;
   correct: number;
+  connect: ConnectState | null; // 連一連
+  drill: DrillState | null; // 描一描
   locked: boolean;
   coins: number;
   wardrobe: Wardrobe;
@@ -106,9 +131,12 @@ const state: State = {
   initial: "ㄅ",
   final: "ㄚ",
   level: "初階",
+  mode: null,
   questions: [],
   index: 0,
   correct: 0,
+  connect: null,
+  drill: null,
   locked: false,
   coins: loadCoins(),
   wardrobe: loadWardrobe(),
@@ -120,19 +148,50 @@ let thumbs: Thumbs | null | undefined; // undefined = 還沒建立；null = 這�
 
 let nextTimer: number | undefined;
 
-function startSession(): void {
+// 開始（或重玩）測驗的某一種玩法
+function startMode(mode: QuizMode): void {
   window.clearTimeout(nextTimer);
-  state.questions = makeSession(poolFor(ALL, state.level), SESSION_LENGTH, "listen", Math.random, ALL);
-  state.index = 0;
-  state.correct = 0;
+  state.mode = mode;
   state.locked = false;
+  const pool = poolFor(ALL, state.level);
+  if (mode === "listen") {
+    state.questions = makeSession(pool, SESSION_LENGTH, "listen", Math.random, ALL);
+    state.index = 0;
+    state.correct = 0;
+  } else if (mode === "connect") {
+    state.connect = {
+      rounds: makeConnectRounds(pool, CONNECT_ROUNDS, CONNECT_PAIRS),
+      round: 0,
+      matched: new Array<boolean>(CONNECT_PAIRS).fill(false),
+      missed: new Array<boolean>(CONNECT_PAIRS).fill(false),
+      firstTry: 0,
+    };
+  } else {
+    state.drill = { symbols: pickSymbols(pool, DRILL_LENGTH), index: 0, passed: 0 };
+  }
   render();
   autoSpeak();
 }
 
+function backToMenu(): void {
+  window.clearTimeout(nextTimer);
+  state.mode = null;
+  state.locked = false;
+  render();
+}
+
 function autoSpeak(): void {
+  if (state.view !== "quiz" || state.mode !== "listen") return;
   const q = state.questions[state.index];
-  if (q && state.view === "quiz") speak(q.target.symbol);
+  if (q) speak(q.target.symbol);
+}
+
+// 這一局結束了嗎
+function finished(): boolean {
+  if (state.mode === "listen") return state.index >= state.questions.length;
+  if (state.mode === "connect") return !state.connect || state.connect.round >= state.connect.rounds.length;
+  if (state.mode === "trace") return !state.drill || state.drill.index >= state.drill.symbols.length;
+  return false;
 }
 
 // ---------- 畫面 ----------
@@ -182,7 +241,11 @@ function tabGroup<T>(
   return group;
 }
 
+let cleanup: (() => void) | null = null; // 目前畫面上的描寫板、連線板要收拾的東西
+
 function render(): void {
+  cleanup?.();
+  cleanup = null;
   renderCoins();
   quizRoot.replaceChildren();
 
@@ -228,7 +291,8 @@ function render(): void {
         state.level,
         (l) => {
           state.level = l;
-          startSession();
+          if (state.mode) startMode(state.mode); // 換階段，重新開始目前這個玩法
+          else render();
         },
       ),
     );
@@ -249,20 +313,56 @@ function render(): void {
     return;
   }
 
-  if (state.index >= state.questions.length) {
+  if (state.mode === null) {
+    renderMenu();
+    return;
+  }
+  if (finished()) {
     renderSummary();
     return;
   }
-  renderQuestion(state.questions[state.index]);
+  if (state.mode === "connect") renderConnect();
+  else if (state.mode === "trace") renderDrill();
+  else renderQuestion(state.questions[state.index]);
+}
+
+// 進度列：左邊「‹ 選單」，中間第幾題，右邊進度條
+function progressRow(label: string, fraction: number): HTMLElement {
+  const progress = el("div", "progress");
+  const back = el("button", "back-btn", "‹ 選單");
+  back.type = "button";
+  back.addEventListener("click", backToMenu);
+  const bar = el("div", "progress-bar");
+  const fill = el("div", "progress-fill");
+  fill.style.width = `${fraction * 100}%`;
+  bar.append(fill);
+  progress.append(back, el("span", "progress-count", label), bar);
+  return progress;
+}
+
+// ---------- 測驗選單：聽一聽、連一連、描一描 ----------
+const MENU: { mode: QuizMode; icon: string; name: string; desc: string }[] = [
+  { mode: "listen", icon: "👂", name: "聽一聽", desc: "聽聲音，選出注音" },
+  { mode: "connect", icon: "🔗", name: "連一連", desc: "把聲音連到注音" },
+  { mode: "trace", icon: "✏️", name: "描一描", desc: "照筆順描注音" },
+];
+
+function renderMenu(): void {
+  const cards = el("div", "menu-cards");
+  for (const m of MENU) {
+    const card = el("button", `menu-card mode-${m.mode}`);
+    card.type = "button";
+    const icon = el("span", "menu-icon", m.icon);
+    icon.setAttribute("aria-hidden", "true");
+    card.append(icon, el("span", "menu-name", m.name), el("span", "menu-desc", m.desc));
+    card.addEventListener("click", () => startMode(m.mode));
+    cards.append(card);
+  }
+  quizRoot.append(el("div", "menu-title", "選一個遊戲"), cards);
 }
 
 function renderQuestion(q: Question): void {
-  const progress = el("div", "progress");
-  const bar = el("div", "progress-bar");
-  const fill = el("div", "progress-fill");
-  fill.style.width = `${(state.index / state.questions.length) * 100}%`;
-  bar.append(fill);
-  progress.append(el("span", "", `${state.index + 1} / ${state.questions.length}`), bar);
+  const progress = progressRow(`${state.index + 1} / ${state.questions.length}`, state.index / state.questions.length);
 
   const prompt = el("div", "prompt");
   const btn = el("button", "speak-btn", "再聽一次");
@@ -432,22 +532,41 @@ function renderSymbols(): void {
   quizRoot.append(row, group("聲母", "initials"), group("韻母", "rimes"));
 }
 
-// ---------- 描注音：照著淡淡的符號描 ----------
+// ---------- 描注音：照筆畫順序，一筆一筆描 ----------
+function actionButton(text: string, className: string, onClick: () => void, label?: string): HTMLButtonElement {
+  const b = el("button", className, text);
+  b.type = "button";
+  if (label) b.setAttribute("aria-label", label);
+  b.addEventListener("click", onClick);
+  return b;
+}
+
 function renderTrace(): void {
   const cur = ALL[state.traceIndex];
-  const HINT = "照著粉紅虛線描描看";
-  const feedback = el("div", "feedback", HINT);
+  const feedback = el("div", "feedback");
   feedback.setAttribute("aria-live", "polite");
+  const say = (text: string, tone: "" | "good" | "bad" = ""): void => {
+    feedback.className = `feedback ${tone}`.trim();
+    feedback.textContent = text;
+  };
 
-  const board = createTraceBoard(cur.symbol, (score) => {
-    if (score?.passed) {
-      feedback.className = "feedback good";
-      feedback.textContent = "描得真棒！";
-    } else {
-      feedback.className = "feedback";
-      feedback.textContent = score ? "再描一點點，照著虛線走" : HINT;
-    }
-  });
+  const board = createTraceBoard(
+    cur.symbol,
+    (e: TraceEvent) => {
+      if (e.type === "ready") say(`「${cur.symbol}」共 ${e.total} 筆，照著數字順序描`);
+      else if (e.type === "demo") say("看看筆順，一筆一筆來");
+      else if (e.type === "demo-end") say("換你描描看，從 1 開始");
+      else if (e.type === "reset") say(`從 1 開始，一筆一筆描`);
+      else if (e.type === "stroke") {
+        if (e.done) say("全部描好了，好棒！", "good");
+        else say(`第 ${e.index + 1} 筆好棒！接著描第 ${e.index + 2} 筆`, "good");
+      } else if (e.type === "miss") {
+        say(e.reason === "direction" ? `從第 ${e.index + 1} 筆的圓點開始描喔` : "照著粉紅虛線，再描一次", "bad");
+      }
+    },
+    { autoDemo: true },
+  );
+  cleanup = board.dispose;
   const stage = el("div", "trace-stage");
   stage.append(board.element);
 
@@ -455,23 +574,274 @@ function renderTrace(): void {
     state.traceIndex = (state.traceIndex + step + ALL.length) % ALL.length;
     render();
   };
-  const button = (text: string, className: string, onClick: () => void, label?: string): HTMLButtonElement => {
-    const b = el("button", className, text);
-    b.type = "button";
-    if (label) b.setAttribute("aria-label", label);
-    b.addEventListener("click", onClick);
-    return b;
-  };
   const controls = el("div", "trace-controls");
   controls.append(
-    button("‹", "ghost-btn", () => move(-1), "上一個"),
+    actionButton("‹", "ghost-btn", () => move(-1), "上一個"),
     el("div", "trace-cur", cur.symbol),
-    button("›", "ghost-btn", () => move(1), "下一個"),
-    button("聽聽看", "speak-btn", () => speak(cur.symbol)),
-    button("清除", "ghost-btn wide", () => board.clear()),
+    actionButton("›", "ghost-btn", () => move(1), "下一個"),
+    actionButton("看筆順", "ghost-btn wide", () => board.demo(), "看筆順示範"),
+    actionButton("聽聽看", "speak-btn small", () => speak(cur.symbol)),
+    actionButton("重寫", "ghost-btn wide", () => board.reset()),
   );
 
   quizRoot.append(stage, feedback, controls);
+}
+
+// ---------- 測驗：描一描 ----------
+function renderDrill(): void {
+  const d = state.drill as DrillState;
+  const cur = d.symbols[d.index];
+  const progress = progressRow(`${d.index + 1} / ${d.symbols.length}`, d.index / d.symbols.length);
+
+  const feedback = el("div", "feedback", `照著數字順序，描「${cur.symbol}」`);
+  feedback.setAttribute("aria-live", "polite");
+  const say = (text: string, tone: "" | "good" | "bad" = ""): void => {
+    feedback.className = `feedback ${tone}`.trim();
+    feedback.textContent = text;
+  };
+
+  const next = (): void => {
+    state.locked = false;
+    render();
+  };
+  const board = createTraceBoard(cur.symbol, (e: TraceEvent) => {
+    if (e.type === "demo") say("看看筆順，一筆一筆來");
+    else if (e.type === "demo-end" || e.type === "reset") say(`換你描「${cur.symbol}」，從 1 開始`);
+    else if (e.type === "stroke") {
+      if (!e.done) {
+        say(`第 ${e.index + 1} 筆好棒！接著描第 ${e.index + 2} 筆`, "good");
+        return;
+      }
+      const r = gradeOther(true);
+      state.coins = applyCoinDelta(state.coins, r.coinDelta);
+      saveCoins(state.coins);
+      renderCoins();
+      showDelta(r.coinDelta);
+      d.passed += 1;
+      d.index += 1; // 先記下來；畫面等一下才換，小朋友可以看到自己描好的字
+      state.locked = true;
+      say(r.coinDelta > 0 ? `描好了！金幣 +${r.coinDelta}` : "描好了！", "good");
+      nextTimer = window.setTimeout(next, NEXT_DELAY_MS);
+    } else if (e.type === "miss") {
+      say(e.reason === "direction" ? `從第 ${e.index + 1} 筆的圓點開始描喔` : "照著粉紅虛線，再描一次", "bad");
+    }
+  });
+  cleanup = board.dispose;
+  const stage = el("div", "trace-stage");
+  stage.append(board.element);
+
+  const controls = el("div", "trace-controls");
+  controls.append(
+    el("div", "trace-cur", cur.symbol),
+    actionButton("看筆順", "ghost-btn wide", () => board.demo(), "看筆順示範"),
+    actionButton("聽聽看", "speak-btn small", () => speak(cur.symbol)),
+    actionButton("跳過", "ghost-btn wide", () => {
+      if (state.locked) return;
+      d.index += 1;
+      render();
+    }),
+  );
+
+  quizRoot.append(progress, stage, feedback, controls);
+}
+
+// ---------- 測驗：連一連（把聲音連到注音） ----------
+const SVG_NS = "http://www.w3.org/2000/svg";
+const PAIR_COLORS = ["#ff7aa8", "#2fbf96", "#f0a21a"]; // 三組各一種顏色，連好的線和符號跟著變色
+
+function renderConnect(): void {
+  const c = state.connect as ConnectState;
+  const rd = c.rounds[c.round];
+  const matched = c.matched; // 這一輪專用的陣列；下一輪會換成新的
+  const missed = c.missed;
+  const progress = progressRow(`${c.round + 1} / ${c.rounds.length}`, c.round / c.rounds.length);
+
+  const feedback = el("div", "feedback", "按喇叭聽聲音，再連到對的注音");
+  feedback.setAttribute("aria-live", "polite");
+  const say = (text: string, tone: "" | "good" | "bad" = ""): void => {
+    feedback.className = `feedback ${tone}`.trim();
+    feedback.textContent = text;
+  };
+
+  const board = el("div", "connect");
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("class", "connect-lines");
+  svg.setAttribute("aria-hidden", "true");
+  const soundsCol = el("div", "connect-col sounds");
+  const symbolsCol = el("div", "connect-col symbols");
+  board.append(svg, soundsCol, symbolsCol);
+
+  const soundBtns = rd.targets.map((t, i) => {
+    const b = el("button", "sound-btn");
+    b.type = "button";
+    b.style.setProperty("--pair", PAIR_COLORS[i % PAIR_COLORS.length]);
+    b.setAttribute("aria-label", `聽第 ${i + 1} 個聲音`);
+    b.append(el("span", "sound-icon", "🔊"));
+    b.dataset.symbol = t.symbol;
+    soundsCol.append(b);
+    return b;
+  });
+  const symBtns = rd.symbols.map((symbol) => {
+    const b = el("button", "sym-btn", symbol);
+    b.type = "button";
+    symbolsCol.append(b);
+    return b;
+  });
+  const symUsed = symBtns.map(() => false);
+  let selected: number | null = null;
+
+  const select = (i: number | null): void => {
+    selected = i;
+    soundBtns.forEach((b, k) => b.classList.toggle("selected", k === i));
+  };
+
+  // 連線：座標以連線板左上角為原點
+  const anchor = (b: HTMLElement, side: "right" | "left"): { x: number; y: number } => {
+    const o = board.getBoundingClientRect();
+    const r = b.getBoundingClientRect();
+    return { x: (side === "right" ? r.right : r.left) - o.left, y: r.top + r.height / 2 - o.top };
+  };
+  const addLine = (from: HTMLElement, to: { x: number; y: number } | HTMLElement, color: string): SVGLineElement => {
+    const p1 = anchor(from, "right");
+    const p2 = to instanceof HTMLElement ? anchor(to, "left") : to;
+    const ln = document.createElementNS(SVG_NS, "line");
+    ln.setAttribute("x1", String(p1.x));
+    ln.setAttribute("y1", String(p1.y));
+    ln.setAttribute("x2", String(p2.x));
+    ln.setAttribute("y2", String(p2.y));
+    ln.setAttribute("stroke", color);
+    ln.setAttribute("stroke-width", "7");
+    ln.setAttribute("stroke-linecap", "round");
+    svg.append(ln);
+    return ln;
+  };
+  const links: { sound: number; sym: number; line: SVGLineElement }[] = [];
+  const redraw = (): void => {
+    for (const l of links) {
+      const p1 = anchor(soundBtns[l.sound], "right");
+      const p2 = anchor(symBtns[l.sym], "left");
+      l.line.setAttribute("x1", String(p1.x));
+      l.line.setAttribute("y1", String(p1.y));
+      l.line.setAttribute("x2", String(p2.x));
+      l.line.setAttribute("y2", String(p2.y));
+    }
+  };
+  const observer = new ResizeObserver(redraw);
+  observer.observe(board);
+  cleanup = () => observer.disconnect();
+
+  const attempt = (si: number, yi: number): void => {
+    if (state.locked || matched[si] || symUsed[yi]) return;
+    const ok = isMatch(rd, si, rd.symbols[yi]);
+    const first = !missed[si];
+    const color = PAIR_COLORS[si % PAIR_COLORS.length];
+    if (ok) {
+      matched[si] = true;
+      symUsed[yi] = true;
+      links.push({ sound: si, sym: yi, line: addLine(soundBtns[si], symBtns[yi], color) });
+      soundBtns[si].classList.add("matched");
+      soundBtns[si].disabled = true;
+      symBtns[yi].classList.add("matched");
+      symBtns[yi].style.setProperty("--pair", color);
+      symBtns[yi].disabled = true;
+      select(null);
+      let delta = 0;
+      if (first) {
+        const r = gradeOther(true);
+        delta = r.coinDelta;
+        state.coins = applyCoinDelta(state.coins, delta);
+        saveCoins(state.coins);
+        c.firstTry += 1;
+        renderCoins();
+        showDelta(delta);
+      }
+      if (matched.every(Boolean)) {
+        say(delta > 0 ? `全部連對了！金幣 +${delta}` : "全部連對了！", "good");
+        // 先記下來；畫面等一下才換，小朋友可以看到自己連好的線
+        c.round += 1;
+        c.matched = new Array<boolean>(CONNECT_PAIRS).fill(false);
+        c.missed = new Array<boolean>(CONNECT_PAIRS).fill(false);
+        state.locked = true;
+        nextTimer = window.setTimeout(() => {
+          state.locked = false;
+          render();
+        }, CONNECT_DELAY_MS);
+      } else {
+        say(delta > 0 ? `連對了！金幣 +${delta}` : "連對了！", "good");
+      }
+    } else {
+      missed[si] = true;
+      const r = gradeOther(false);
+      if (r.coinDelta !== 0) {
+        state.coins = applyCoinDelta(state.coins, r.coinDelta);
+        saveCoins(state.coins);
+        renderCoins();
+        showDelta(r.coinDelta);
+      }
+      const ln = addLine(soundBtns[si], symBtns[yi], "#ef6b6b");
+      window.setTimeout(() => ln.remove(), 450);
+      symBtns[yi].classList.remove("shake");
+      void symBtns[yi].offsetWidth;
+      symBtns[yi].classList.add("shake");
+      say("不是這個，再聽聽看", "bad");
+    }
+  };
+
+  // 聲音按鈕：按一下＝聽＋選取；按住拖到符號上放開＝連線
+  soundBtns.forEach((b, i) => {
+    let drag: { line: SVGLineElement; id: number } | null = null;
+    b.addEventListener("pointerdown", (e) => {
+      if (state.locked || matched[i]) return;
+      e.preventDefault();
+      select(i);
+      speak(rd.targets[i].symbol);
+      try {
+        b.setPointerCapture(e.pointerId);
+      } catch {
+        // 少數瀏覽器不支援，不影響連線
+      }
+      const o = board.getBoundingClientRect();
+      drag = { line: addLine(b, { x: e.clientX - o.left, y: e.clientY - o.top }, PAIR_COLORS[i % PAIR_COLORS.length]), id: e.pointerId };
+    });
+    b.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      const o = board.getBoundingClientRect();
+      drag.line.setAttribute("x2", String(e.clientX - o.left));
+      drag.line.setAttribute("y2", String(e.clientY - o.top));
+    });
+    const drop = (e: PointerEvent): void => {
+      if (!drag) return;
+      drag.line.remove();
+      drag = null;
+      const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest(".sym-btn");
+      const yi = hit ? symBtns.indexOf(hit as HTMLButtonElement) : -1;
+      if (yi >= 0) attempt(i, yi);
+    };
+    b.addEventListener("pointerup", drop);
+    b.addEventListener("pointercancel", () => {
+      drag?.line.remove();
+      drag = null;
+    });
+    // 鍵盤（Enter／空白鍵）也能玩
+    b.addEventListener("click", (e) => {
+      if (e.detail !== 0 || state.locked || matched[i]) return;
+      select(i);
+      speak(rd.targets[i].symbol);
+    });
+  });
+  // 符號按鈕：先選了聲音，再按符號＝連線
+  symBtns.forEach((b, yi) => {
+    b.addEventListener("click", () => {
+      if (state.locked || symUsed[yi]) return;
+      if (selected === null) {
+        say("先按左邊的喇叭，聽聽聲音", "");
+        return;
+      }
+      attempt(selected, yi);
+    });
+  });
+
+  quizRoot.append(progress, board, feedback);
 }
 
 // ---------- 認識拼音：聲母＋韻母拼讀 ----------
@@ -547,19 +917,36 @@ function renderSpell(): void {
 }
 
 function renderSummary(): void {
+  let label = "答對";
+  let right = state.correct;
+  let total = state.questions.length;
+  if (state.mode === "connect" && state.connect) {
+    label = "一次連對";
+    right = state.connect.firstTry;
+    total = state.connect.rounds.length * CONNECT_PAIRS;
+  } else if (state.mode === "trace" && state.drill) {
+    label = "描好";
+    right = state.drill.passed;
+    total = state.drill.symbols.length;
+  }
   const box = el("div", "summary");
   box.append(
-    el("div", "summary-score", `答對 ${state.correct} / ${state.questions.length}`),
+    el("div", "summary-score", `${label} ${right} / ${total}`),
     el("div", "summary-note", `目前共有 ${state.coins} 枚金幣`),
   );
   const again = el("button", "speak-btn", "再玩一次");
   again.type = "button";
-  again.addEventListener("click", startSession);
-  box.append(again);
+  again.addEventListener("click", () => startMode(state.mode as QuizMode));
+  const menu = el("button", "ghost-btn wide", "回選單");
+  menu.type = "button";
+  menu.addEventListener("click", backToMenu);
+  const row = el("div", "summary-actions");
+  row.append(again, menu);
+  box.append(row);
   quizRoot.append(box);
 }
 
-startSession();
+render();
 
 // ---------- 上半屏：3D 公主房間 ----------
 const stage = document.querySelector(".stage") as HTMLElement;
@@ -574,6 +961,11 @@ if (roomApi) {
   if (new URLSearchParams(location.search).has("debug")) {
     const w = window as unknown as { __room: unknown; __game: unknown };
     w.__room = roomApi;
-    w.__game = { wardrobe: () => state.wardrobe, coins: () => state.coins, catalog: CATALOG };
+    w.__game = {
+      wardrobe: () => state.wardrobe,
+      coins: () => state.coins,
+      catalog: CATALOG,
+      answer: () => state.questions[state.index]?.answer ?? null, // 聽一聽：目前這題的答案
+    };
   }
 }
