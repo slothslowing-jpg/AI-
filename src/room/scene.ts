@@ -1,4 +1,6 @@
 import {
+  Box3,
+  DirectionalLight,
   Group,
   MeshStandardMaterial,
   Object3D,
@@ -18,10 +20,11 @@ import { setupLighting, setupRenderer } from "./lighting.ts";
 import { createGarden } from "./garden.ts";
 import { createKitchen } from "./kitchen.ts";
 import { PetWanderer } from "./pet.ts";
-import { HOUSE, LIVING, TREE, ZONE_ANCHORS, zoneAt, type Action, type Furniture, type Pose, type SeatId, type ZoneId } from "./plan.ts";
+import { HOUSE, LIVING, OBSTACLES, TREE, ZONE_ANCHORS, zoneAt, type Action, type Furniture, type Pose, type SeatId, type ZoneId } from "./plan.ts";
 import { createPrincess, PRESETS, type FocusPart, type Princess } from "./princess.ts";
 import { applyFloor, applyWallpaper, createRoom, disposeObject } from "./room.ts";
 import { floorTexture } from "./surface.ts";
+import { contactShadow, contactUnder, disposeContactTextures } from "./contact.ts";
 
 export interface RoomApi {
   act(action: Action): void;
@@ -41,6 +44,32 @@ export interface RoomApi {
   // 世界座標的點目前落在畫面的哪裡（0～1 的比例，左上為 0,0）；測試點擊用
   screenOf(x: number, y: number, z: number): [number, number];
   dispose(): void;
+}
+
+// 陰影相機只框住屋子與樹（不浪費貼圖解析度）：把屋子的角點與樹頂投到燈的座標系，取包圍範圍。
+function fitShadowCamera(key: DirectionalLight): void {
+  const cam = new OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+  cam.position.copy(key.position);
+  cam.lookAt(key.target.position);
+  cam.updateMatrixWorld();
+  const inv = cam.matrixWorld.clone().invert();
+  const pts: Vector3[] = [];
+  for (const x of [HOUSE.minX, HOUSE.maxX]) {
+    for (const z of [HOUSE.minZ, HOUSE.maxZ]) for (const y of [0, HOUSE.wallHeight]) pts.push(new Vector3(x, y, z));
+  }
+  for (const dx of [-1.6, 1.6]) for (const dz of [-1.6, 1.6]) pts.push(new Vector3(TREE.x + dx, 4.4, TREE.z + dz));
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const p of pts) {
+    const v = p.applyMatrix4(inv);
+    minX = Math.min(minX, v.x); maxX = Math.max(maxX, v.x);
+    minY = Math.min(minY, v.y); maxY = Math.max(maxY, v.y);
+    minZ = Math.min(minZ, v.z); maxZ = Math.max(maxZ, v.z);
+  }
+  const m = 0.6;
+  const sc = key.shadow.camera;
+  sc.left = minX - m; sc.right = maxX + m; sc.bottom = minY - m; sc.top = maxY + m;
+  sc.near = Math.max(0.1, -maxZ - m); sc.far = -minZ + m;
+  sc.updateProjectionMatrix();
 }
 
 // 在 container 裡建立 3D 房間。裝置不支援 WebGL 時回傳 null，由呼叫端保留原本的占位畫面。
@@ -64,11 +93,19 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
 
   const scene = new Scene();
   const rig = setupLighting(scene, renderer, { shadows: true, shadowExtent: 11.5 });
-  // 屋子比原本的房間大很多（客廳、廚房、庭院）：主光改照屋子的中心，陰影範圍才罩得住
+  // 屋子比原本的房間大很多（客廳、廚房、庭院）：主光改照屋子的中心，陰影範圍才罩得住。
+  // 主光從左前上方打來，影子落在物件的右後方——從右前方的鏡頭看得到影子，東西才有立體感
+  // （光跟鏡頭同一邊的話，影子全藏在物件後面，畫面會平平的）。補光從右前方補亮背光面。
   const HC = { x: (HOUSE.minX + HOUSE.maxX) / 2, z: (HOUSE.minZ + HOUSE.maxZ) / 2 };
-  rig.key.position.set(HC.x + 4.5, 9, HC.z + 7);
+  rig.key.position.set(HC.x - 3.2, 9, HC.z + 7.5);
   rig.key.target.position.set(HC.x, 0, HC.z);
   scene.add(rig.key.target);
+  rig.fill.position.set(8, 4, 4);
+  rig.hemi.intensity = 0.55;
+  rig.key.intensity = 2.5;
+  rig.fill.intensity = 1.0; // 背光面（左牆）補成粉色，不要變灰
+  scene.environmentIntensity = 0.42;
+  fitShadowCamera(rig.key);
 
   const room = createRoom();
   scene.add(room.group);
@@ -85,6 +122,35 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
   dress(kitchen.floorTop, { pattern: "checker", base: "#ffffff", accent: "#c2efdc" }, 5, 5.4);
   dress(garden.patioTop, { pattern: "tiles", base: "#f4e8da", accent: "#d9c8b4" }, HOUSE.maxX - HOUSE.minX, 0.8);
   dress(garden.lawnTop, { pattern: "grass", base: "#9fe08c", accent: "#82cf74" }, HOUSE.maxX - HOUSE.minX, 3.6);
+
+  // 貼地的柔和陰影（環境遮蔽的簡單做法）：家具腳下、牆腳、樹根
+  const contactGroup = new Group();
+  scene.add(contactGroup);
+  const SOFT: Record<string, { strength: number; blur?: number; round?: boolean }> = {
+    bed: { strength: 0.48 },
+    sofa: { strength: 0.45 },
+    island: { strength: 0.48 },
+    stool1: { strength: 0.40, blur: 0.1, round: true },
+    stool2: { strength: 0.40, blur: 0.1, round: true },
+    bench: { strength: 0.48, blur: 0.16 },
+    swing: { strength: 0.19, blur: 0.14 },
+    "flowerbed-left": { strength: 0.42, blur: 0.14 },
+    "flowerbed-mid": { strength: 0.42, blur: 0.14 },
+    "flowerbed-right": { strength: 0.42, blur: 0.14 },
+  };
+  for (const o of OBSTACLES) {
+    const look = SOFT[o.id];
+    if (!look) continue;
+    const r = o.rect;
+    contactGroup.add(contactShadow((r.minX + r.maxX) / 2, (r.minZ + r.maxZ) / 2, r.maxX - r.minX, r.maxZ - r.minZ, look));
+  }
+  // 樹根
+  contactGroup.add(contactShadow(TREE.x, TREE.z, 1.0, 1.0, { strength: 0.54, blur: 0.28, round: true }));
+  // 廚房靠牆那一排（冰箱、水槽、爐台、備料檯）的腳印
+  contactGroup.add(contactShadow(7.55, -2.65, 4.75, 0.7, { strength: 0.42, blur: 0.2 }));
+  // 牆腳：後牆（客廳＋廚房）與左牆
+  contactGroup.add(contactShadow((HOUSE.minX + HOUSE.maxX) / 2, HOUSE.minZ - 0.02, HOUSE.maxX - HOUSE.minX, 0.12, { strength: 0.32, blur: 0.42 }));
+  contactGroup.add(contactShadow(HOUSE.minX - 0.02, (HOUSE.minZ + LIVING.maxZ) / 2, 0.12, LIVING.maxZ - HOUSE.minZ, { strength: 0.32, blur: 0.42 }));
 
   const controller = new RoomController();
   let index = Math.min(Math.max(startIndex, 0), PRESETS.length - 1);
@@ -123,6 +189,9 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
       }
       if (look) {
         const obj = buildFurniture(look);
+        // 腳印還在原點、沒轉向的時候量，貼地陰影才會跟著家具一起搬
+        const fb = new Box3().setFromObject(obj);
+        contactUnder(obj, { minX: fb.min.x, maxX: fb.max.x, minZ: fb.min.z, maxZ: fb.max.z }, { strength: 0.45, blur: 0.18 });
         const pos = FURNITURE_SLOTS[slot];
         obj.position.set(pos.x, 0, pos.z);
         obj.rotation.y = pos.yaw;
@@ -381,6 +450,8 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
       disposeTree(furnitureGroup);
       disposeTree(kitchen.group);
       disposeTree(garden.group);
+      disposeTree(contactGroup);
+      disposeContactTextures();
       if (pet) disposeTree(pet.obj);
       disposeObject(room.group);
       renderer.dispose();

@@ -276,7 +276,7 @@ function toTexture(c: HTMLCanvasElement, repeatX: number, repeatY: number): Canv
   t.wrapT = RepeatWrapping;
   t.repeat.set(repeatX, repeatY);
   t.colorSpace = SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8; // 斜著看的地板、牆面才不會糊（超過裝置上限會自動降）
   return t;
 }
 

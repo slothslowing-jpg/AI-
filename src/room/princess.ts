@@ -366,6 +366,8 @@ export function createPrincess(preset: PrincessPreset, initial?: SceneLooks): Pr
       if (skirtRef) {
         skirtRef.rotation.x = p.skirtTilt;
         skirtRef.scale.z = p.skirtFlat;
+        // 躺下時裙子壓得很扁，大腿會從腰臀附近穿出來（看起來像兩個破洞）：整件裙子往上抬一點，剛好蓋住大腿
+        skirtRef.position.z = 0.055 * Math.min(1, Math.max(0, (1 - p.skirtFlat) / 0.7));
       }
       if (faceMat && faceTex) {
         const next = blink > 0.66 ? 0 : blink > 0.3 ? 1 : 2;

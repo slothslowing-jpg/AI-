@@ -13,6 +13,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 
 export interface LightRig {
   key: DirectionalLight; // 主光：會投射陰影
+  hemi: HemisphereLight; // 天空與地面的底光
   fill: DirectionalLight;
   rim: DirectionalLight;
 }
@@ -41,7 +42,8 @@ export function setupLighting(scene: Scene, renderer: WebGLRenderer, opts: Light
   pmrem.dispose();
 
   // 天空與地面的柔和底光（粉色的地面反光，讓陰影帶一點暖色而不是死黑）
-  scene.add(new HemisphereLight(0xfff6fa, 0xffd9e6, 0.9));
+  const hemi = new HemisphereLight(0xfff6fa, 0xffd9e6, 0.9);
+  scene.add(hemi);
 
   // 主光：右前上方，暖白色
   const key = new DirectionalLight(0xfff3e8, 1.9);
@@ -68,5 +70,5 @@ export function setupLighting(scene: Scene, renderer: WebGLRenderer, opts: Light
   rim.position.set(-2, 6, -8);
   scene.add(rim);
 
-  return { key, fill, rim };
+  return { key, hemi, fill, rim };
 }
