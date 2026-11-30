@@ -1,7 +1,7 @@
-import { Color, Group, Mesh, SphereGeometry, Vector3, type Material, type MeshStandardMaterial, type Object3D } from "three";
+import { Color, Group, Mesh, SphereGeometry, TorusGeometry, Vector3, type Material, type MeshStandardMaterial, type Object3D } from "three";
 import type { SceneLooks } from "../shop/wardrobe.ts";
 import type { PoseParams } from "./controller.ts";
-import { clearGroup, limbGeometry, mesh, shadowAll, skinMaterial } from "./kit.ts";
+import { clearGroup, disposeMaterial, limbGeometry, mesh, shadowAll, skinMaterial } from "./kit.ts";
 import { deformHead, faceGeometry, faceMaterial, faceTextures, HEAD_R, type FaceSpec, type MouthStyle } from "./face.ts";
 import {
   buildEarrings,
@@ -109,7 +109,7 @@ const hex = (n: number): string => `#${n.toString(16).padStart(6, "0")}`;
 const HAIR_BACK = new Set(["hairLong", "hairBob", "hairBraid", "hairPony", "hairTail", "hairCurl"]);
 // 頭放大一點（Q 版比例），脖子拉長、四肢細長，才有「手辦」的俏皮與優雅。
 const HEAD_SCALE = 1.25;
-const HEAD_Y = 0.93;
+const HEAD_Y = 0.915;
 
 // 一隻手：手掌、四根手指（微彎）與拇指。原點在手腕，往下延伸。
 function buildHand(side: number, skin: Material): Group {
@@ -157,8 +157,9 @@ export function createPrincess(preset: PrincessPreset, initial?: SceneLooks): Pr
   body.add(topSlot, bottomSlot, necklaceSlot);
 
   // ---- 脖子與頭 ----
-  const neck = mesh(limbGeometry(0.3, 0.034, 0.041, 0, 0.5, 20), skin, "neck");
-  neck.position.y = 0.66;
+  // 脖子短一點、粗一點（以前像一根細竹竿），下端微微外擴接到肩膀
+  const neck = mesh(limbGeometry(0.25, 0.038, 0.049, 0.003, 0.15, 24), skin, "neck");
+  neck.position.y = 0.655;
   body.add(neck);
 
   const head = new Group();
@@ -206,6 +207,14 @@ export function createPrincess(preset: PrincessPreset, initial?: SceneLooks): Pr
   head.add(hairSlot, glassesSlot, headwearSlot, earSlot);
 
   // ---- 手臂 ----
+  // 人偶的關節接縫：比膚色略深的一圈細線（手肘、手腕、膝蓋），像可動人偶關節的分模線
+  const seamMat = skinMaterial(new Color(preset.skin).multiplyScalar(0.84).getHex());
+  const seam = (r: number, y: number): Mesh => {
+    const t = mesh(new TorusGeometry(r, 0.0016, 6, 28), seamMat, "jointSeam");
+    t.rotation.x = Math.PI / 2;
+    t.position.y = y;
+    return t;
+  };
   const arms: Group[] = [];
   const sleeveSlots: Group[] = [];
   const ringSlots: Group[] = [];
@@ -213,13 +222,25 @@ export function createPrincess(preset: PrincessPreset, initial?: SceneLooks): Pr
     const arm = new Group();
     arm.name = side < 0 ? "armL" : "armR";
     arm.position.set(side * 0.165, 0.47, 0);
-    const upper = mesh(limbGeometry(0.45, 0.02, 0.034, 0.006, 0.78, 20), skin, "arm");
-    upper.position.y = -0.215;
+    // 上臂＋手肘＋前臂：手肘有一顆小關節，前臂自然地微微往前彎（以前整條手臂是一根直棒）
+    const upper = mesh(limbGeometry(0.23, 0.0245, 0.034, 0.004, 0.7, 24), skin, "arm");
+    upper.position.y = -0.11;
+    const elbow = new Group();
+    elbow.name = "elbow";
+    elbow.position.y = -0.22;
+    elbow.rotation.x = -0.08;
+    elbow.add(mesh(new SphereGeometry(0.0262, 18, 12), skin, "elbowJoint"));
+    const fore = mesh(limbGeometry(0.23, 0.0185, 0.0262, 0.004, 0.35, 24), skin, "forearm");
+    fore.position.y = -0.108;
+    elbow.add(fore, seam(0.0268, -0.004));
     const hand = buildHand(side, skin);
-    hand.position.y = -0.43;
+    hand.position.y = -0.213;
+    elbow.add(hand, seam(0.0188, -0.206));
     const sleeveSlot = new Group();
     const ringSlot = new Group();
-    arm.add(upper, hand, sleeveSlot, ringSlot);
+    ringSlot.position.y = 0.22; // 手環自己會往下 0.43；掛在手肘底下，才會跟著前臂的彎度走
+    elbow.add(ringSlot);
+    arm.add(upper, elbow, sleeveSlot);
     body.add(arm);
     arms.push(arm);
     sleeveSlots.push(sleeveSlot);
@@ -240,6 +261,7 @@ export function createPrincess(preset: PrincessPreset, initial?: SceneLooks): Pr
     up.position.y = -0.215;
     const knee = new Group();
     knee.position.y = -0.43;
+    knee.add(mesh(new SphereGeometry(0.0405, 18, 12), skin, "kneeJoint"), seam(0.0408, 0));
     const low = mesh(limbGeometry(0.46, 0.024, 0.04, 0.007, 0.62, 24), skin, "shin");
     low.position.y = -0.2;
     const thighPants = new Group();
@@ -388,7 +410,7 @@ export function createPrincess(preset: PrincessPreset, initial?: SceneLooks): Pr
           (Array.isArray(m) ? m : [m]).forEach((x) => mats.add(x));
         }
       });
-      mats.forEach((m) => m.dispose());
+      mats.forEach(disposeMaterial);
     },
   };
 }

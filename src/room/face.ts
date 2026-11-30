@@ -109,9 +109,14 @@ function drawEye(ctx: Ctx, spec: FaceSpec, side: number, open: number): void {
   ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
   ctx.clip();
 
-  // 眼白：只露出一點點，其餘被虹膜蓋住
+  // 眼白：只露出一點點，其餘被虹膜蓋住。上緣被眼皮遮住的地方略帶灰粉的陰影
   ctx.fillStyle = "#fffafa";
   ctx.fillRect(cx - rx, cy - ry, rx * 2, ry * 2);
+  const lidShade = ctx.createLinearGradient(0, cy - ry, 0, cy - ry * 0.3);
+  lidShade.addColorStop(0, "rgba(150,115,125,0.4)");
+  lidShade.addColorStop(1, "rgba(150,115,125,0)");
+  ctx.fillStyle = lidShade;
+  ctx.fillRect(cx - rx, cy - ry, rx * 2, ry * 0.7);
 
   // 虹膜：上深下淺的漸層
   const iris = new Color(spec.eye);
@@ -123,6 +128,32 @@ function drawEye(ctx: Ctx, spec: FaceSpec, side: number, open: number): void {
   ctx.beginPath();
   ctx.ellipse(cx, cy + ry * 0.01, rx * 0.99, ry * 1.0, 0, 0, Math.PI * 2);
   ctx.fill();
+
+  // 虹膜紋路：從瞳孔往外的細放射線（一深一淺交錯），外緣再加一圈深色的邊，眼珠才有「球」的立體感
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + ry * 0.01, rx * 0.99, ry, 0, 0, Math.PI * 2);
+  ctx.clip();
+  const fibers = 52;
+  for (let i = 0; i < fibers; i++) {
+    const a = (i / fibers) * Math.PI * 2 + (i % 3) * 0.05;
+    const r0 = 0.4 + (i % 4) * 0.03;
+    const r1 = 0.78 + (i % 5) * 0.045;
+    ctx.strokeStyle = i % 2 ? "rgba(255,255,255,0.13)" : "rgba(0,0,0,0.16)";
+    ctx.lineWidth = rx * (0.014 + (i % 3) * 0.006);
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * rx * r0, cy + Math.sin(a) * ry * r0);
+    ctx.lineTo(cx + Math.cos(a) * rx * r1, cy + Math.sin(a) * ry * r1);
+    ctx.stroke();
+  }
+  ctx.translate(cx, cy + ry * 0.01);
+  ctx.scale(1, ry / rx);
+  const limbal = ctx.createRadialGradient(0, 0, rx * 0.72, 0, 0, rx);
+  limbal.addColorStop(0, "rgba(0,0,0,0)");
+  limbal.addColorStop(1, "rgba(15,5,12,0.42)");
+  ctx.fillStyle = limbal;
+  ctx.fillRect(-rx, -rx, rx * 2, rx * 2);
+  ctx.restore();
 
   // 下方的光暈
   const glow = ctx.createRadialGradient(cx, cy + ry * 0.55, 0, cx, cy + ry * 0.55, rx * 0.75);
@@ -169,14 +200,23 @@ function drawEye(ctx: Ctx, spec: FaceSpec, side: number, open: number): void {
   ctx.fill();
   // 上睫毛
   ctx.lineWidth = rx * 0.11;
-  for (const f of [0.35, 0.62, 0.85]) {
+  for (const f of [0.3, 0.5, 0.67, 0.81, 0.93]) {
     const ex = cx + outer * rx * f;
     const ey = cy - ry * Math.sqrt(Math.max(0, 1 - f * f)) * 1.02;
+    const len = 0.2 + 0.2 * f; // 越靠眼尾越長
+    ctx.lineWidth = rx * (0.065 + 0.04 * f);
     ctx.beginPath();
     ctx.moveTo(ex, ey);
-    ctx.lineTo(ex + outer * rx * 0.2, ey - ry * 0.26);
+    ctx.quadraticCurveTo(ex + outer * rx * len * 0.35, ey - ry * len * 0.9, ex + outer * rx * len * 1.1, ey - ry * len * 1.25);
     ctx.stroke();
   }
+  // 雙眼皮的摺線：在上眼線上方一點，淡淡的細線
+  ctx.strokeStyle = "rgba(125,72,72,0.5)";
+  ctx.lineWidth = rx * 0.055;
+  ctx.beginPath();
+  ctx.ellipse(cx + outer * rx * 0.04, cy - ry * 0.1, rx * 1.02, ry * 1.2, 0, Math.PI * 1.14, Math.PI * 1.86);
+  ctx.stroke();
+  ctx.strokeStyle = lashColor;
   // 下眼線：淡淡的
   ctx.strokeStyle = "rgba(90,50,52,0.55)";
   ctx.lineWidth = rx * 0.07;
@@ -245,6 +285,17 @@ function drawMouth(ctx: Ctx, spec: FaceSpec): void {
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   if (spec.mouth === "smile") {
+    // 上下唇：淡淡的粉色塊（下唇比較飽滿），加一點潤澤的反光
+    const lipFill = ctx.createLinearGradient(0, cy - 0.004 * K, 0, cy + 0.02 * K);
+    lipFill.addColorStop(0, "rgba(225,110,130,0.5)");
+    lipFill.addColorStop(1, "rgba(245,150,165,0.35)");
+    ctx.fillStyle = lipFill;
+    ctx.beginPath();
+    ctx.moveTo(cx - w, cy - 0.003 * K);
+    ctx.quadraticCurveTo(cx, cy + 0.016 * K, cx + w, cy - 0.003 * K);
+    ctx.quadraticCurveTo(cx + w * 0.7, cy + 0.024 * K, cx, cy + 0.025 * K);
+    ctx.quadraticCurveTo(cx - w * 0.7, cy + 0.024 * K, cx - w, cy - 0.003 * K);
+    ctx.fill();
     ctx.strokeStyle = lip;
     ctx.lineWidth = 0.0055 * K;
     ctx.beginPath();
@@ -260,9 +311,9 @@ function drawMouth(ctx: Ctx, spec: FaceSpec): void {
       ctx.stroke();
     }
     // 下唇的反光
-    ctx.fillStyle = "rgba(255,150,170,0.5)";
+    ctx.fillStyle = "rgba(255,225,232,0.7)";
     ctx.beginPath();
-    ctx.ellipse(cx, cy + 0.009 * K, w * 0.5, 0.0045 * K, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx - w * 0.12, cy + 0.0125 * K, w * 0.38, 0.0032 * K, 0, 0, Math.PI * 2);
     ctx.fill();
   } else {
     // 張開的笑：深紅的嘴、白牙、粉色舌頭

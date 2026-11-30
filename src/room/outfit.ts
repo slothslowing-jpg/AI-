@@ -50,6 +50,7 @@ import {
   smoothLathe,
   sphere,
   starShape,
+  withFabric,
   type ColorInput,
 } from "./kit.ts";
 
@@ -139,11 +140,11 @@ const TORSO_PROFILE: [number, number][] = [
   [-0.03, 0.1],
   [0.02, 0.122],
   [0.08, 0.112],
-  [0.15, 0.097],
-  [0.23, 0.101],
-  [0.31, 0.109],
-  [0.39, 0.117],
-  [0.455, 0.122],
+  [0.15, 0.092],
+  [0.23, 0.097],
+  [0.31, 0.106],
+  [0.39, 0.114],
+  [0.455, 0.12],
   [0.5, 0.11],
   [0.535, 0.074],
   [0.565, 0.046],
@@ -241,8 +242,11 @@ function flounceGeometry(r0: number, r1: number, drop: number, waves: number): L
   return geo;
 }
 
+const KNIT_TOPS: string[] = ["cardigan", "hoodie", "long"];
+
 function sleeveFor(look: TopLook): Group[] {
-  const main = matte(look.color, 0.55);
+  const knitted = KNIT_TOPS.includes(look.style);
+  const main = withFabric(matte(look.color, 0.55), knitted ? "knit" : "weave", 2, 2, knitted ? 0.9 : 0.5);
   main.sheen = 0.9;
   const trim = glossy(look.trim, 0.5, 0.45);
   const lace = matte(lighten(look.color, 0.8), 0.7);
@@ -326,7 +330,8 @@ function sleeveFor(look: TopLook): Group[] {
 export function buildTop(look: TopLook): { body: Group; arms: [Group, Group] } {
   const body = new Group();
   body.name = "top";
-  const main = matte(look.color, 0.55);
+  const knitted = KNIT_TOPS.includes(look.style);
+  const main = withFabric(matte(look.color, 0.55), knitted ? "knit" : "weave", 3, 3, knitted ? 0.9 : 0.5);
   const trim = matte(look.trim, 0.55);
 
   const torso = mesh(torsoGeometry(), main, "torso");
@@ -350,6 +355,18 @@ export function buildTop(look: TopLook): { body: Group; arms: [Group, Group] } {
       const gem = flat(heartShape(0.026), 0.012, gold, "bodiceHeart");
       gem.position.set(0, 0.4, torsoRadius(0.4) * 0.8 + 0.006);
       body.add(gem);
+      // 公主線：從胸口順著曲線流到腰間的兩道滾邊縫線
+      for (const sd of [-1, 1]) {
+        const pts: Vector3[] = [];
+        for (let i = 0; i <= 10; i++) {
+          const t = i / 10;
+          const y = 0.175 + (0.465 - 0.175) * t;
+          const a = sd * (0.5 + 0.14 * t);
+          const r = torsoRadius(y) + 0.0035;
+          pts.push(new Vector3(Math.sin(a) * r, y, Math.cos(a) * r * 0.8));
+        }
+        body.add(mesh(new TubeGeometry(new CatmullRomCurve3(pts), 24, 0.0024, 5, false), gold, "bodiceSeam"));
+      }
       // 背後的大蝴蝶結與緞帶尾巴
       const bowG = new Group();
       bowG.name = "backBow";
@@ -440,7 +457,7 @@ export interface BottomParts {
 export function buildPants(look: PantsLook): BottomParts {
   const body = new Group();
   body.name = "bottom";
-  const main = matte(look.color, 0.6);
+  const main = withFabric(matte(look.color, 0.6), "weave", 2, 3, 0.5);
   const trim = matte(look.trim, 0.6);
   const pat = matte(look.patternColor, 0.6);
   const cover = PANTS_COVER[look.length];
@@ -538,20 +555,25 @@ function radiusAt(profile: [number, number][], y: number): number {
   return profile[profile.length - 1][0];
 }
 
+// 皺褶造成的半徑縮放：angle 是水平面上的角度（atan2(z, x)），depth 0 = 腰、1 = 下襬。
+// sharp 是百褶裙的三角波，否則是柔和的餘弦；波峰＝原本的輪廓線。
+function foldK(angle: number, depth: number, o: { folds: number; amp: number; sharp: boolean }): number {
+  const phase = angle * o.folds;
+  const wave = o.sharp ? Math.abs((((phase / TAU) % 1) + 1) % 1 - 0.5) * 2 : (1 - Math.cos(phase)) / 2;
+  return 1 - o.amp * wave * Math.pow(depth, 0.8);
+}
+
 // 裙面：旋轉體 + 往內凹的垂墜皺褶（外緣就是輪廓線，所以花紋與花邊貼得上），越靠近下襬褶越深。
-function skirtSurface(profile: [number, number][], opts: { folds: number; amp: number; sharp: boolean; segments: number }): LatheGeometry {
+function skirtSurface(profile: [number, number][], opts: { folds: number; amp: number; sharp: boolean; segments: number; total?: number }): LatheGeometry {
   const pts = profile.map(([r, y]) => new Vector2(r, y));
   const geo = new LatheGeometry(pts, opts.segments);
   const pos = geo.getAttribute("position");
-  const total = -profile[profile.length - 1][1] || 1;
+  const total = opts.total ?? (-profile[profile.length - 1][1] || 1);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
     const depth = Math.min(1, Math.max(0, -pos.getY(i) / total));
-    const phase = Math.atan2(z, x) * opts.folds;
-    // sharp 是百褶裙的三角波，否則是柔和的餘弦
-    const wave = opts.sharp ? Math.abs(((phase / TAU) % 1 + 1) % 1 - 0.5) * 2 : (1 - Math.cos(phase)) / 2;
-    const k = 1 - opts.amp * wave * Math.pow(depth, 0.8);
+    const k = foldK(Math.atan2(z, x), depth, opts);
     // 腰部跟著軀幹前後壓扁，越往下襬越圓
     const ez = ezAt(depth);
     pos.setX(i, x * k);
@@ -582,8 +604,17 @@ export function buildSkirt(look: SkirtLook): BottomParts {
     sheenColor: lighten(look.color, 0.5),
     flatShading: pleated,
   });
+  withFabric(mat, "weave", 4, 3, 0.55);
   const trim = glossy(look.trim, 0.8, 0.3);
   const pat = matte(look.patternColor, 0.6);
+  const shape = look.shape;
+  // 皺褶：數量與深淺依裙型；下襬的滾邊與蕾絲也跟著起伏
+  const foldOpts = {
+    folds: pleated ? 20 : shape === "balloon" ? 14 : shape === "long" ? 13 : 10,
+    amp: pleated ? 0.09 : shape === "long" ? 0.085 : shape === "balloon" ? 0.055 : 0.075,
+    sharp: pleated,
+  };
+  const hemWave = (angle: number): number => foldK(angle, 1, foldOpts);
 
   if (look.shape === "tutu") {
     // 三層蓬蓬紗：越下面越長越寬，每一層邊緣有小波浪
@@ -610,14 +641,39 @@ export function buildSkirt(look: SkirtLook): BottomParts {
       skirt.add(mesh(skirtSurface(pts, { folds: 12 + i * 2, amp: 0.05, sharp: false, segments: 72 }), layerMat, "skirtCone"));
     });
   } else {
-    const shape = look.shape;
-    const geo = skirtSurface(profile, {
-      folds: pleated ? 20 : shape === "balloon" ? 14 : 9,
-      amp: pleated ? 0.09 : shape === "long" ? 0.05 : shape === "balloon" ? 0.03 : 0.035,
-      sharp: pleated,
-      segments: pleated ? 80 : 72,
-    });
+    const geo = skirtSurface(profile, { ...foldOpts, segments: pleated ? 80 : 72 });
     skirt.add(mesh(geo, mat, "skirtCone"));
+  }
+
+  // 外層薄紗：蓬裙加一層半透明的紗，比裙身略寬、略短，下襬露出裙子的顏色
+  if (["aline", "long", "balloon"].includes(look.shape) && look.pattern === "none") {
+    const tulleY = bottom[1] * 0.86;
+    const tp = profile.filter(([, y]) => y <= -0.05 && y >= tulleY).map(([r, y]) => [r * 1.05 + 0.004, y] as [number, number]);
+    if (tp.length > 3) {
+      const tulle = withFabric(
+        new MeshPhysicalMaterial({
+          color: lighten(look.color, 0.5),
+          roughness: 0.9,
+          side: DoubleSide,
+          transparent: true,
+          opacity: 0.42,
+          sheen: 1,
+          sheenColor: 0xffffff,
+          depthWrite: false,
+        }),
+        "tulle",
+        6,
+        4,
+        0.7,
+      );
+      skirt.add(mesh(skirtSurface(tp, { folds: 17, amp: 0.03, sharp: false, segments: 80, total: -bottom[1] }), tulle, "skirtTulle"));
+      const edgeMat = new MeshPhysicalMaterial({ color: lighten(look.color, 0.65), roughness: 0.8, transparent: true, opacity: 0.5, sheen: 1, sheenColor: 0xffffff, depthWrite: false });
+      const edge = mesh(new TorusGeometry(tp[tp.length - 1][0], 0.0035, 5, 64), edgeMat, "tulleEdge");
+      edge.rotation.x = Math.PI / 2;
+      edge.position.y = tp[tp.length - 1][1];
+      edge.scale.set(1, ezAt(-tp[tp.length - 1][1] / (-bottom[1] || 1)), 1);
+      skirt.add(edge);
+    }
   }
 
   // 腰帶與正面的小寶石
@@ -665,11 +721,11 @@ export function buildSkirt(look: SkirtLook): BottomParts {
       const lace = new MeshPhysicalMaterial({ color: lighten(look.color, 0.8), roughness: 0.8, side: DoubleSide, sheen: 1, sheenColor: 0xffffff });
       const slope = (profile[profile.length - 1][0] - profile[profile.length - 2][0]) / (profile[profile.length - 1][1] - profile[profile.length - 2][1]);
       const drop = look.shape === "balloon" ? 0.03 : 0.05;
-      const top = radiusAt(profile, hemY + 0.07) * 0.9;
+      const top = radiusAt(profile, hemY + 0.07) * 0.85;
       const inner: [number, number][] = [
         [top, hemY + 0.07],
-        [bottom[0] * 0.95, hemY - drop * 0.4],
-        [bottom[0] * 0.95 + slope * -drop * 0.8, hemY - drop],
+        [bottom[0] * 0.9, hemY - drop * 0.4],
+        [bottom[0] * 0.9 + slope * -drop * 0.8, hemY - drop],
       ];
       const pGeo = new LatheGeometry(inner.map(([r, y]) => new Vector2(r, y)), 64);
       skirt.add(mesh(pGeo, lace, "petticoat"));
@@ -678,7 +734,15 @@ export function buildSkirt(look: SkirtLook): BottomParts {
       scallop.rotateX(Math.PI);
       skirt.add(ringOf(scallop, 34, inner[2][0] + 0.002, inner[2][1] + 0.004, lace, "petticoatLace"));
     }
-    const hem = mesh(new TorusGeometry(hemR, 0.011, 6, 48), trim, "hem");
+    const hemGeo = new TorusGeometry(hemR, 0.011, 6, 96);
+    const hp = hemGeo.getAttribute("position");
+    for (let i = 0; i < hp.count; i++) {
+      const k = hemWave(Math.atan2(hp.getY(i), hp.getX(i)));
+      hp.setX(i, hp.getX(i) * k);
+      hp.setY(i, hp.getY(i) * k);
+    }
+    hemGeo.computeVertexNormals();
+    const hem = mesh(hemGeo, trim, "hem");
     hem.rotation.x = Math.PI / 2;
     hem.position.y = hemY;
     skirt.add(hem);
@@ -687,7 +751,7 @@ export function buildSkirt(look: SkirtLook): BottomParts {
     scallop.scale(1.2, 0.85, 0.5);
     scallop.rotateX(Math.PI);
     const n = Math.round(hemR * 100);
-    skirt.add(ringOf(scallop, n, hemR + 0.004, hemY + 0.006, trim, "hemLace"));
+    skirt.add(ringOf(scallop, n, hemR + 0.004, hemY + 0.006, trim, "hemLace", { radial: (a) => hemWave(Math.PI / 2 - a) }));
   }
 
   // 花紋
@@ -696,7 +760,18 @@ export function buildSkirt(look: SkirtLook): BottomParts {
     for (const f of [0.2, 0.4, 0.6, 0.8]) {
       const y = -height * f;
       const r = (look.shape === "tutu" ? 0.12 + (0.3 - 0.12) * f : radiusAt(profile, y)) + 0.004;
-      const t = mesh(new TorusGeometry(r, 0.008, 6, 48), pat, "pattern");
+      const sg = new TorusGeometry(r, 0.008, 6, look.shape === "tutu" ? 48 : 96);
+      if (look.shape !== "tutu") {
+        // 條紋跟著裙面的皺褶起伏，才不會浮在凹下去的地方
+        const sp = sg.getAttribute("position");
+        for (let i = 0; i < sp.count; i++) {
+          const k = foldK(Math.atan2(sp.getY(i), sp.getX(i)), f, foldOpts);
+          sp.setX(i, sp.getX(i) * k);
+          sp.setY(i, sp.getY(i) * k);
+        }
+        sg.computeVertexNormals();
+      }
+      const t = mesh(sg, pat, "pattern");
       t.rotation.x = Math.PI / 2;
       t.position.y = y;
       t.scale.y = ezAt(-y / (height || 1));
@@ -705,10 +780,11 @@ export function buildSkirt(look: SkirtLook): BottomParts {
   } else if (look.pattern !== "none") {
     [0.3, 0.62].forEach((f, row) => {
       const y = -height * f;
-      const r = (look.shape === "tutu" ? 0.12 + (0.3 - 0.12) * f : radiusAt(profile, y)) + 0.008;
+      const r0 = (look.shape === "tutu" ? 0.12 + (0.3 - 0.12) * f : radiusAt(profile, y)) + 0.008;
       const n = row === 0 ? 8 : 11;
       for (let i = 0; i < n; i++) {
         const a = (i / n) * TAU + row * 0.3;
+        const r = look.shape === "tutu" ? r0 : r0 * foldK(a, f, foldOpts);
         const spot = look.pattern === "dots" ? sphere(0.02, pat, "pattern", 1, 1, 0.35) : flat(starShape(0.036), 0.006, pat, "pattern");
         spot.position.set(Math.cos(a) * r, y, Math.sin(a) * r * ezAt(-y / (height || 1)));
         spot.rotation.y = Math.PI / 2 - a;

@@ -2,6 +2,7 @@
 import {
   BoxGeometry,
   BufferGeometry,
+  CanvasTexture,
   CatmullRomCurve3,
   Color,
   CylinderGeometry,
@@ -15,6 +16,7 @@ import {
   MeshPhysicalMaterial,
   Path,
   Quaternion,
+  RepeatWrapping,
   Shape,
   SphereGeometry,
   Vector2,
@@ -75,6 +77,124 @@ export function makeCanvas(w: number, h: number): HTMLCanvasElement | null {
   c.width = w;
   c.height = h;
   return c;
+}
+
+// ---- 布料凹凸貼圖：平織紋＋大塊不規則的起伏。只當 bumpMap 用，不改顏色。----
+export type FabricKind = "weave" | "knit" | "tulle";
+const fabricBase = new Map<FabricKind, CanvasTexture>();
+
+const TAU_K = Math.PI * 2;
+function fabricCanvas(kind: FabricKind): HTMLCanvasElement | null {
+  const S = 256;
+  const c = makeCanvas(S, S);
+  const ctx = c?.getContext("2d");
+  if (!c || !ctx) return null;
+  ctx.fillStyle = "#808080";
+  ctx.fillRect(0, 0, S, S);
+  // 取亂數要可重現，貼圖每次長一樣
+  let seed = kind === "weave" ? 11 : kind === "knit" ? 23 : 37;
+  const rnd = (): number => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  // 大塊起伏：像布料被輕輕拉扯的柔和波紋
+  for (let i = 0; i < 46; i++) {
+    const x = rnd() * S;
+    const y = rnd() * S;
+    const r = 18 + rnd() * 40;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    const v = rnd() < 0.5 ? 255 : 0;
+    g.addColorStop(0, `rgba(${v},${v},${v},0.16)`);
+    g.addColorStop(1, `rgba(${v},${v},${v},0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  if (kind === "weave") {
+    // 平織：經緯線一上一下，每格 8px
+    const n = 8;
+    for (let j = 0; j < S / n; j++) {
+      for (let i = 0; i < S / n; i++) {
+        const horiz = (i + j) % 2 === 0;
+        const gr = horiz ? ctx.createLinearGradient(0, j * n, 0, (j + 1) * n) : ctx.createLinearGradient(i * n, 0, (i + 1) * n, 0);
+        gr.addColorStop(0, "rgba(0,0,0,0.5)");
+        gr.addColorStop(0.5, "rgba(255,255,255,0.55)");
+        gr.addColorStop(1, "rgba(0,0,0,0.5)");
+        ctx.fillStyle = gr;
+        ctx.fillRect(i * n, j * n, n, n);
+      }
+    }
+  } else if (kind === "knit") {
+    // 針織：一排排小 V
+    const w = 10;
+    const h = 12;
+    for (let j = 0; j < S / h; j++) {
+      for (let i = 0; i < S / w; i++) {
+        const x = i * w + (j % 2 ? w / 2 : 0);
+        const y = j * h;
+        ctx.strokeStyle = "rgba(255,255,255,0.7)";
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + w / 2, y + h * 0.8);
+        ctx.lineTo(x + w, y);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(0,0,0,0.35)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x + 1.5, y + 2.5);
+        ctx.lineTo(x + w / 2, y + h * 0.8 + 2);
+        ctx.lineTo(x + w - 1.5, y + 2.5);
+        ctx.stroke();
+      }
+    }
+  } else {
+    // 薄紗：細密的六角網眼
+    const w = 12;
+    const h = 10.4;
+    for (let j = -1; j < S / h + 1; j++) {
+      for (let i = -1; i < S / w + 1; i++) {
+        const x = i * w + (j % 2 ? w / 2 : 0);
+        const y = j * h;
+        ctx.strokeStyle = "rgba(255,255,255,0.75)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * TAU_K + Math.PI / 6;
+          const px = x + Math.cos(a) * w * 0.5;
+          const py = y + Math.sin(a) * w * 0.5;
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.stroke();
+      }
+    }
+  }
+  return c;
+}
+// 回傳一張可重複鋪的凹凸貼圖；每次呼叫都是新的 clone（各自的重複次數），底圖共用。Node 測試裡回傳 null。
+export function fabricBump(kind: FabricKind, repeatX: number, repeatY = repeatX): CanvasTexture | null {
+  let base = fabricBase.get(kind);
+  if (!base) {
+    const c = fabricCanvas(kind);
+    if (!c) return null;
+    base = new CanvasTexture(c);
+    base.wrapS = base.wrapT = RepeatWrapping;
+    base.anisotropy = 4;
+    fabricBase.set(kind, base);
+  }
+  const t = base.clone();
+  t.needsUpdate = true;
+  t.repeat.set(repeatX, repeatY);
+  return t;
+}
+
+// 把凹凸貼圖掛到材質上；沒有畫布（Node）就保持原樣。
+export function withFabric<T extends MeshPhysicalMaterial>(m: T, kind: FabricKind, repeatX: number, repeatY = repeatX, scale = 0.6): T {
+  const t = fabricBump(kind, repeatX, repeatY);
+  if (t) {
+    m.bumpMap = t;
+    m.bumpScale = scale;
+  }
+  return m;
 }
 
 export function mesh(geo: BufferGeometry, mat: Material, name?: string): Mesh {
@@ -280,7 +400,13 @@ export function disposeTree(root: Object3D): void {
       (Array.isArray(m) ? m : [m]).forEach((x) => mats.add(x));
     }
   });
-  mats.forEach((m) => m.dispose());
+  mats.forEach(disposeMaterial);
+}
+
+// 釋放材質與它帶的貼圖（布料凹凸圖每件衣服各有一份 clone）。
+export function disposeMaterial(m: Material): void {
+  (m as MeshPhysicalMaterial).bumpMap?.dispose();
+  m.dispose();
 }
 
 export function shadowAll(root: Object3D, receive = false): void {
@@ -327,9 +453,9 @@ export function ringOf(
   y: number,
   mat: Material,
   name: string,
-  opts: { squashZ?: number; tilt?: number; phase?: number } = {},
+  opts: { squashZ?: number; tilt?: number; phase?: number; radial?: (angle: number) => number } = {},
 ): Mesh {
-  const { squashZ = 1, tilt = 0, phase = 0 } = opts;
+  const { squashZ = 1, tilt = 0, phase = 0, radial } = opts;
   const parts: BufferGeometry[] = [];
   const m = new Matrix4();
   const q = new Quaternion();
@@ -341,7 +467,8 @@ export function ringOf(
     q.setFromAxisAngle(axisY, a);
     qt.setFromAxisAngle(axisX, tilt);
     q.multiply(qt);
-    m.compose(new Vector3(Math.sin(a) * radius, y, Math.cos(a) * radius * squashZ), q, new Vector3(1, 1, 1));
+    const rk = radial ? radial(a) : 1;
+    m.compose(new Vector3(Math.sin(a) * radius * rk, y, Math.cos(a) * radius * rk * squashZ), q, new Vector3(1, 1, 1));
     parts.push(part.clone().applyMatrix4(m));
   }
   const merged = mergeGeometries(parts, false) ?? new BufferGeometry();
