@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { RULES } from "../src/economy/rules.ts";
 import { PRESETS } from "../src/room/princess.ts";
-import { BED, SOFA, WALK_AREA } from "../src/room/plan.ts";
+import { BED, OBSTACLES, SOFA, WALK_AREA } from "../src/room/plan.ts";
 import {
   buildCatalog,
   CATEGORY_IDS,
@@ -128,7 +128,7 @@ test("clothing rule: every pants/skirt covers the hips, shorts are not too short
   }
 });
 
-test("furniture: every kind fits its slot, and slots never overlap walkable floor, bed or sofa", () => {
+test("furniture: every kind fits its slot, and slots never block walkable floor (or are registered obstacles), bed or sofa", () => {
   for (const [kind, f] of Object.entries(FURNITURE_KINDS)) {
     const slot = FURNITURE_SLOTS[f.slot];
     assert.ok(f.w <= slot.w + 1e-9, `${kind} too wide`);
@@ -145,8 +145,12 @@ test("furniture: every kind fits its slot, and slots never overlap walkable floo
     a.minX < b.maxX - 1e-9 && a.maxX > b.minX + 1e-9 && a.minZ < b.maxZ - 1e-9 && a.maxZ > b.minZ + 1e-9;
   const bed = { minX: BED.x - BED.width / 2, maxX: BED.x + BED.width / 2, minZ: BED.z - BED.length / 2, maxZ: BED.z + BED.length / 2 };
   const sofa = { minX: SOFA.x - SOFA.width / 2, maxX: SOFA.x + SOFA.width / 2, minZ: SOFA.z - SOFA.depth / 2, maxZ: SOFA.z + SOFA.depth / 2 };
+  const contains = (outer: { minX: number; maxX: number; minZ: number; maxZ: number }, r: typeof rects[number]) =>
+    r.minX >= outer.minX - 1e-9 && r.maxX <= outer.maxX + 1e-9 && r.minZ >= outer.minZ - 1e-9 && r.maxZ <= outer.maxZ + 1e-9;
   for (const r of rects) {
-    assert.ok(!overlap(r, WALK_AREA), `${r.id} blocks the walking area`);
+    // 家具位置要嘛在可行走範圍外面，要嘛整個被登記成障礙物（公主會繞過去，不會穿過家具）
+    const registered = OBSTACLES.some((o) => o.id === `slot:${r.id}` && contains(o.rect, r));
+    assert.ok(!overlap(r, WALK_AREA) || registered, `${r.id} blocks the walking area and is not a registered obstacle`);
     assert.ok(!overlap(r, bed), `${r.id} overlaps the bed`);
     assert.ok(!overlap(r, sofa), `${r.id} overlaps the sofa`);
     assert.ok(r.minX >= -5 && r.maxX <= 5 && r.minZ >= -3 && r.maxZ <= 2.4, `${r.id} outside the room`);

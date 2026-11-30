@@ -1,3 +1,4 @@
+import { ZONE_ANCHORS, ZONE_IDS, zoneAt, type ZoneId } from "./plan.ts";
 import { PRESETS } from "./princess.ts";
 import type { RoomApi } from "./scene.ts";
 
@@ -83,4 +84,38 @@ export function buildRoomControls(parent: HTMLElement, api: RoomApi, onPrincessC
 
   bar.append(actions, picks);
   parent.append(bar);
+
+  // 左上角的四個區域按鈕：臥室、客廳、廚房、庭院。按一下，公主就走過去；公主在哪一區，那一顆就亮起來。
+  const ZONES: Record<ZoneId, { icon: string; name: string }> = {
+    bedroom: { icon: "🛏️", name: "臥室" },
+    living: { icon: "🛋️", name: "客廳" },
+    kitchen: { icon: "🍳", name: "廚房" },
+    yard: { icon: "🌷", name: "庭院" },
+  };
+  const zoneBar = document.createElement("div");
+  zoneBar.className = "zone-bar";
+  const zoneButtons = new Map<ZoneId, HTMLButtonElement>();
+  for (const id of ZONE_IDS) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "zone";
+    b.textContent = ZONES[id].icon;
+    b.title = `去${ZONES[id].name}`;
+    b.setAttribute("aria-label", `去${ZONES[id].name}`);
+    b.setAttribute("aria-pressed", "false");
+    b.addEventListener("click", () => {
+      api.showZone(id);
+      api.act({ kind: "walk", x: ZONE_ANCHORS[id].x, z: ZONE_ANCHORS[id].z });
+    });
+    zoneButtons.set(id, b);
+    zoneBar.append(b);
+  }
+  parent.append(zoneBar);
+  const syncZone = (): void => {
+    const st = api.getState();
+    const here = zoneAt(st.x, st.z);
+    for (const [id, b] of zoneButtons) b.setAttribute("aria-pressed", String(id === here));
+  };
+  syncZone();
+  window.setInterval(syncZone, 250);
 }

@@ -37,7 +37,8 @@ export interface RoomObjects {
 export const DEFAULT_FLOOR: FloorLook = { pattern: "planks", base: "#e8c89c", accent: "#dfbc8e" };
 const WALL_COLORS = { back: 0xfff0f5, left: 0xffe2ec };
 const FLOOR_SPAN = { w: 10, d: 5.4 };
-const BACK_WALL = { w: 10.3, h: 2.4 };
+const BACK_WALL = { w: 10.15, h: 2.4 }; // 客廳這一段後牆（x -5.15～5）；廚房那一段在 kitchen.ts
+const BACK_WALL_CX = -0.075;
 const LEFT_WALL = { w: 5.4, h: 2.4 };
 
 // 長方體的 6 個面用不同材質：只有朝房間的那一面會貼壁紙。faceIndex：0 = +x、4 = +z、2 = +y。
@@ -109,7 +110,7 @@ export function createRoom(): RoomObjects {
   const backWall = new MeshStandardMaterial({ color: WALL_COLORS.back, roughness: 0.95 });
   const leftWall = new MeshStandardMaterial({ color: WALL_COLORS.left, roughness: 0.95 });
   const wallSide = new MeshStandardMaterial({ color: 0xf6e4ea, roughness: 0.95 });
-  group.add(faceBox(BACK_WALL.w, BACK_WALL.h, 0.15, wallSide, backWall, 4, 0, ROOM_SIZE.wallHeight / 2, ROOM_SIZE.minZ - 0.075));
+  group.add(faceBox(BACK_WALL.w, BACK_WALL.h, 0.15, wallSide, backWall, 4, BACK_WALL_CX, ROOM_SIZE.wallHeight / 2, ROOM_SIZE.minZ - 0.075));
   group.add(faceBox(0.15, LEFT_WALL.h, LEFT_WALL.w, wallSide, leftWall, 0, ROOM_SIZE.minX - 0.075, ROOM_SIZE.wallHeight / 2, -0.3));
   const white = matte(0xffffff, 0.55);
   const cream = matte(0xfff6ee, 0.6);
@@ -120,9 +121,9 @@ export function createRoom(): RoomObjects {
   };
 
   // 踢腳板與天花板線板：圓角、有層次
-  group.add(place(rbox(10.3, 0.2, 0.09, white, "baseboard", 0.03), 0, 0.1, ROOM_SIZE.minZ + 0.045));
+  group.add(place(rbox(BACK_WALL.w, 0.2, 0.09, white, "baseboard", 0.03), BACK_WALL_CX, 0.1, ROOM_SIZE.minZ + 0.045));
   group.add(place(rbox(0.09, 0.2, 5.4, white, "baseboard", 0.03), ROOM_SIZE.minX + 0.045, 0.1, -0.3));
-  group.add(place(rbox(10.3, 0.07, 0.12, white, "crown", 0.025), 0, ROOM_SIZE.wallHeight - 0.035, ROOM_SIZE.minZ + 0.06));
+  group.add(place(rbox(BACK_WALL.w, 0.07, 0.12, white, "crown", 0.025), BACK_WALL_CX, ROOM_SIZE.wallHeight - 0.035, ROOM_SIZE.minZ + 0.06));
   group.add(place(rbox(0.12, 0.07, 5.4, white, "crown", 0.025), ROOM_SIZE.minX + 0.06, ROOM_SIZE.wallHeight - 0.035, -0.3));
 
   // ---- 後牆的窗戶：圓角窗框、發亮的天空、白雲、窗台、盆栽與兩側窗簾 ----

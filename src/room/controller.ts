@@ -66,12 +66,12 @@ export class RoomController {
   }
 
   act(action: Action): void {
-    // 正在進出床或沙發時先記下，等這一步做完再處理，避免人物瞬間跳位。
+    // 正在進出床或座位時先記下，等這一步做完再處理，避免人物瞬間跳位。
     if (this.step && !this.step.walking) {
       this.pending = action;
       return;
     }
-    this.queue = planFor({ furniture: this.furniture }, action);
+    this.queue = planFor({ furniture: this.furniture, x: this.x, z: this.z }, action);
     this.step = null;
   }
 

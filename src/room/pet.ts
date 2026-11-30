@@ -1,6 +1,4 @@
 // 寵物的行為（純邏輯）：發呆一下、挑一個地方走過去、再發呆。永遠待在可行走的區域內。
-import { WALK_AREA } from "./plan.ts";
-
 export interface PetPose {
   x: number;
   z: number;
@@ -9,12 +7,8 @@ export interface PetPose {
   moving: boolean;
 }
 
-export const PET_AREA = {
-  minX: WALK_AREA.minX + 0.35,
-  maxX: WALK_AREA.maxX - 0.35,
-  minZ: WALK_AREA.minZ + 0.35,
-  maxZ: WALK_AREA.maxZ - 0.2,
-};
+// 寵物只在客廳活動（床、沙發、家具位置和廚房、庭院的擺設都在這個範圍外面）
+export const PET_AREA = { minX: -2.45, maxX: 4.25, minZ: -1.35, maxZ: 1.9 };
 export const PET_SPEED = 0.75;
 
 export class PetWanderer {

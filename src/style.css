@@ -1243,3 +1243,50 @@ body {
     height: min(100%, 80px);
   }
 }
+
+/* ---------- 區域按鈕：臥室、客廳、廚房、庭院（房間左上角）---------- */
+.zone-bar {
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.zone {
+  pointer-events: auto;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  font-size: 21px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+}
+
+.zone:active {
+  transform: translateY(2px);
+}
+
+.zone[aria-pressed="true"] {
+  border-color: var(--pink);
+  background: var(--pink-soft);
+}
+
+@media (max-height: 460px) {
+  .zone {
+    width: 34px;
+    height: 34px;
+    font-size: 17px;
+  }
+  .zone-bar {
+    gap: 4px;
+    top: 6px;
+    left: 6px;
+  }
+}

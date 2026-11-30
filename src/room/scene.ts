@@ -1,5 +1,6 @@
 import {
   Group,
+  MeshStandardMaterial,
   Object3D,
   OrthographicCamera,
   Raycaster,
@@ -14,10 +15,13 @@ import { RoomController } from "./controller.ts";
 import { buildFurniture, buildPet } from "./decor.ts";
 import { disposeTree } from "./kit.ts";
 import { setupLighting, setupRenderer } from "./lighting.ts";
+import { createGarden } from "./garden.ts";
+import { createKitchen } from "./kitchen.ts";
 import { PetWanderer } from "./pet.ts";
-import type { Action, Furniture, Pose } from "./plan.ts";
+import { HOUSE, LIVING, TREE, ZONE_ANCHORS, zoneAt, type Action, type Furniture, type Pose, type SeatId, type ZoneId } from "./plan.ts";
 import { createPrincess, PRESETS, type FocusPart, type Princess } from "./princess.ts";
-import { applyFloor, applyWallpaper, createRoom, disposeObject, ROOM_SIZE } from "./room.ts";
+import { applyFloor, applyWallpaper, createRoom, disposeObject } from "./room.ts";
+import { floorTexture } from "./surface.ts";
 
 export interface RoomApi {
   act(action: Action): void;
@@ -29,6 +33,8 @@ export interface RoomApi {
   setZoom(mode: "close" | "room"): void;
   zoomMode(): "close" | "room";
   setFocus(part: FocusPart | "room" | null): void;
+  // 「去某個區域」：鏡頭先拉到該區，公主在區裡面時維持；她走出去、或切換近／全，就回到跟著公主。
+  showZone(id: ZoneId | null): void;
   // 目前場景裡有什麼（測試與除錯用）
   inspect(): { furniture: string[]; pet: string | null; wallpaper: boolean; floor: string | null };
   getState(): { pose: Pose; furniture: Furniture; x: number; y: number; z: number; busy: boolean };
@@ -57,10 +63,28 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
   container.append(canvas);
 
   const scene = new Scene();
-  setupLighting(scene, renderer, { shadows: true });
+  const rig = setupLighting(scene, renderer, { shadows: true, shadowExtent: 11.5 });
+  // 屋子比原本的房間大很多（客廳、廚房、庭院）：主光改照屋子的中心，陰影範圍才罩得住
+  const HC = { x: (HOUSE.minX + HOUSE.maxX) / 2, z: (HOUSE.minZ + HOUSE.maxZ) / 2 };
+  rig.key.position.set(HC.x + 4.5, 9, HC.z + 7);
+  rig.key.target.position.set(HC.x, 0, HC.z);
+  scene.add(rig.key.target);
 
   const room = createRoom();
   scene.add(room.group);
+  const kitchen = createKitchen();
+  scene.add(kitchen.group);
+  const garden = createGarden();
+  scene.add(garden.group);
+  // 廚房的磁磚與庭院的石板、草地：在瀏覽器裡畫貼圖貼上去（不會被商店的地板換掉）
+  const dress = (mat: MeshStandardMaterial, look: Parameters<typeof floorTexture>[0], w: number, d: number): void => {
+    mat.map = floorTexture(look, w, d);
+    mat.color.setHex(0xffffff);
+    mat.needsUpdate = true;
+  };
+  dress(kitchen.floorTop, { pattern: "checker", base: "#ffffff", accent: "#c2efdc" }, 5, 5.4);
+  dress(garden.patioTop, { pattern: "tiles", base: "#f4e8da", accent: "#d9c8b4" }, HOUSE.maxX - HOUSE.minX, 0.8);
+  dress(garden.lawnTop, { pattern: "grass", base: "#9fe08c", accent: "#82cf74" }, HOUSE.maxX - HOUSE.minX, 3.6);
 
   const controller = new RoomController();
   let index = Math.min(Math.max(startIndex, 0), PRESETS.length - 1);
@@ -128,16 +152,17 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
   camera.lookAt(0, 0.6, 0);
   camera.updateMatrixWorld();
 
-  // 要完整入鏡的點：地板四角、兩面牆的頂端
-  const H = ROOM_SIZE.wallHeight;
+  // 要完整入鏡的點：整個屋子（客廳、廚房、庭院）的地板四角、牆的頂端、櫻花樹的樹頂
+  const H = HOUSE.wallHeight;
   const fitPoints = [
-    new Vector3(ROOM_SIZE.minX, 0, ROOM_SIZE.minZ),
-    new Vector3(ROOM_SIZE.maxX, 0, ROOM_SIZE.minZ),
-    new Vector3(ROOM_SIZE.minX, 0, ROOM_SIZE.maxZ),
-    new Vector3(ROOM_SIZE.maxX, 0, ROOM_SIZE.maxZ),
-    new Vector3(ROOM_SIZE.minX, H, ROOM_SIZE.minZ),
-    new Vector3(ROOM_SIZE.maxX, H, ROOM_SIZE.minZ),
-    new Vector3(ROOM_SIZE.minX, H, ROOM_SIZE.maxZ),
+    new Vector3(HOUSE.minX, 0, HOUSE.minZ),
+    new Vector3(HOUSE.maxX, 0, HOUSE.minZ),
+    new Vector3(HOUSE.minX, 0, HOUSE.maxZ),
+    new Vector3(HOUSE.maxX, 0, HOUSE.maxZ),
+    new Vector3(HOUSE.minX, H, HOUSE.minZ),
+    new Vector3(HOUSE.maxX, H, HOUSE.minZ),
+    new Vector3(HOUSE.minX, H, LIVING.maxZ),
+    new Vector3(TREE.x, 4.0, TREE.z),
   ];
 
   // 鏡頭構圖（相機座標系）：中心 cx, cy 與半高 halfH；半寬由畫面比例決定。
@@ -152,6 +177,7 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
   let aspect = 1;
   let zoom: "close" | "room" = "close";
   let focus: FocusPart | "room" | null = null;
+  let zoneView: { id: ZoneId; entered: boolean } | null = null;
   let snap = true;
 
   // 各種構圖的半高（世界單位）。公主約 2.1 高。
@@ -177,8 +203,9 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
       roomBox.maxY = Math.max(roomBox.maxY, v.y);
     }
     aspect = w / h;
-    let halfW = (roomBox.maxX - roomBox.minX) / 2;
-    let halfH = (roomBox.maxY - roomBox.minY) / 2;
+    // 四周留一點邊，屋子與樹不會貼著畫面邊緣
+    let halfW = ((roomBox.maxX - roomBox.minX) / 2) * 1.05 + 0.15;
+    let halfH = ((roomBox.maxY - roomBox.minY) / 2) * 1.05 + 0.15;
     if (halfW / halfH > aspect) halfH = halfW / aspect;
     else halfW = halfH * aspect;
     roomFrame.cx = (roomBox.minX + roomBox.maxX) / 2;
@@ -189,8 +216,28 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
   }
 
   const viewPoint = new Vector3();
+  const ZONE_VIEW_HALF_W = 3.4; // 區域視角：畫面約容納這麼寬（相機座標單位）
+  // 區域視角對準的地面點（不一定是公主站的位置：廚房要把整排流理台一起框進來）
+  const ZONE_VIEW_AT: Record<ZoneId, { x: number; z: number }> = {
+    bedroom: ZONE_ANCHORS.bedroom,
+    living: ZONE_ANCHORS.living,
+    kitchen: { x: 7.6, z: -0.2 },
+    yard: ZONE_ANCHORS.yard,
+  };
   function targetFrame(): Frame {
     if ((zoom === "room" && !focus) || focus === "room") return roomFrame;
+    if (zoneView && !focus) {
+      const a = ZONE_VIEW_AT[zoneView.id];
+      viewPoint.set(a.x, 0.9, a.z).applyMatrix4(camera.matrixWorldInverse);
+      const halfH = Math.max(2.2, ZONE_VIEW_HALF_W / aspect);
+      const clampZ = (c: number, half: number, lo: number, hi: number): number =>
+        half * 2 >= hi - lo ? (lo + hi) / 2 : Math.min(Math.max(c, lo + half), hi - half);
+      return {
+        cx: clampZ(viewPoint.x, halfH * aspect, roomBox.minX, roomBox.maxX),
+        cy: clampZ(viewPoint.y, halfH, roomBox.minY, roomBox.maxY),
+        halfH,
+      };
+    }
     const part: FocusPart = focus ?? "all";
     const halfH = focus ? FOCUS_HALF[part] : CLOSE_HALF;
     viewPoint.copy(princess.anchor(part)).applyMatrix4(camera.matrixWorldInverse);
@@ -222,21 +269,28 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
   ro.observe(container);
   resize();
 
-  // ---- 點擊：點地板走過去、點床躺下、點沙發坐下 ----
+  // ---- 點擊：點地板走過去、點床躺下、點沙發／長椅／鞦韆／凳子坐下 ----
+  const tappable: Object3D[] = [
+    room.floor, kitchen.floor, garden.patio, garden.lawn, room.bed, room.sofa,
+    ...(Object.values(kitchen.seats) as Object3D[]),
+    ...(Object.values(garden.seats) as Object3D[]),
+  ];
   const ray = new Raycaster();
   const ndc = new Vector2();
   function onPointerDown(ev: PointerEvent): void {
     const r = canvas.getBoundingClientRect();
     ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -(((ev.clientY - r.top) / r.height) * 2 - 1));
     ray.setFromCamera(ndc, camera);
-    const hits = ray.intersectObjects([room.floor, room.bed, room.sofa], true);
+    const hits = ray.intersectObjects(tappable, true);
     if (hits.length === 0) return;
+    if (zoneView && !zoneView.entered) zoneView = null; // 半路改去別處，鏡頭回到跟著公主
     let o: Object3D | null = hits[0].object;
     while (o && !o.userData.kind) o = o.parent;
-    const kind = o?.userData.kind;
+    const kind = o?.userData.kind as string | undefined;
     if (kind === "bed") controller.act({ kind: "lie" });
-    else if (kind === "sofa") controller.act({ kind: "sit" });
-    else if (kind === "floor") controller.act({ kind: "walk", x: hits[0].point.x, z: hits[0].point.z });
+    else if (kind === "sofa" || kind === "bench" || kind === "swing" || kind === "stool1" || kind === "stool2") {
+      controller.act({ kind: "sit", on: kind as SeatId });
+    } else if (kind === "floor") controller.act({ kind: "walk", x: hits[0].point.x, z: hits[0].point.z });
   }
   canvas.addEventListener("pointerdown", onPointerDown);
 
@@ -260,6 +314,15 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
       if (t >= 1) blinkAt = clock + 2 + Math.random() * 3;
     }
     princess.apply(params, blink);
+    kitchen.update(clock);
+    garden.update(clock);
+    if (zoneView) {
+      const st = controller.getState();
+      const a = ZONE_ANCHORS[zoneView.id];
+      const d = Math.hypot(st.x - a.x, st.z - a.z);
+      if (d < 0.7) zoneView.entered = true;
+      else if (zoneView.entered && d > 3.2) zoneView = null; // 走遠了，鏡頭回到跟著公主
+    }
     updateCamera(dt);
     if (pet) {
       const p = pet.walker.update(dt);
@@ -284,10 +347,15 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
     princessIndex: () => index,
     setZoom(mode): void {
       zoom = mode;
+      zoneView = null;
+    },
+    showZone(id): void {
+      zoneView = id ? { id, entered: false } : null;
     },
     zoomMode: () => zoom,
     setFocus(part): void {
       focus = part;
+      if (part) zoneView = null;
     },
     setLooks(next: SceneLooks): void {
       looks = next;
@@ -311,6 +379,8 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
       canvas.removeEventListener("pointerdown", onPointerDown);
       princess.dispose();
       disposeTree(furnitureGroup);
+      disposeTree(kitchen.group);
+      disposeTree(garden.group);
       if (pet) disposeTree(pet.obj);
       disposeObject(room.group);
       renderer.dispose();
