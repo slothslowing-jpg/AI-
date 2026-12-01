@@ -29,71 +29,66 @@ function strandTexture(withBand: boolean): Texture | null {
   const ctx = c?.getContext("2d");
   if (!c || !ctx) return null;
   const rnd = seeded(withBand ? 11 : 23);
-  ctx.fillStyle = "#f1eeec";
+  ctx.fillStyle = "#f2efed";
   ctx.fillRect(0, 0, S, S);
-  // 一把一把的髮束：寬而柔的明暗條紋，讓大面積的頭髮有「束」的起伏
-  for (let i = 0; i < 34; i++) {
+  // 寬而柔的明暗條紋：讓大面積的頭髮有一束一束的起伏，但邊界是柔的、不是硬線
+  for (let i = 0; i < 22; i++) {
     const x = rnd() * S;
-    const w = 14 + rnd() * 34;
-    const dark = rnd() < 0.55;
+    const w = 30 + rnd() * 56;
+    const dark = rnd() < 0.5;
     const g = ctx.createLinearGradient(x - w, 0, x + w, 0);
     const col = dark ? "0,0,0" : "255,255,255";
-    const al = dark ? 0.05 + rnd() * 0.07 : 0.06 + rnd() * 0.08;
+    const al = dark ? 0.04 + rnd() * 0.05 : 0.05 + rnd() * 0.06;
     g.addColorStop(0, `rgba(${col},0)`);
     g.addColorStop(0.5, `rgba(${col},${al})`);
     g.addColorStop(1, `rgba(${col},0)`);
     ctx.fillStyle = g;
     ctx.fillRect(x - w, 0, w * 2, S);
   }
-  // 髮絲：細密、上下走向、深淺與粗細都不一樣的線（比以前密三倍，而且會輕輕彎）
-  for (let i = 0; i < 900; i++) {
+  // 髮絲：又細又淡又順（幾乎筆直、只輕輕彎），像絲綢的紋路，不是毛躁的線條
+  for (let i = 0; i < 420; i++) {
     const x = rnd() * S;
-    const w = 0.7 + rnd() * 2.1;
-    const v = 150 + Math.floor(rnd() * 105);
-    ctx.strokeStyle = `rgba(${v},${v - 4},${v - 8},${0.16 + rnd() * 0.4})`;
+    const w = 1 + rnd() * 1.8;
+    const v = 190 + Math.floor(rnd() * 60);
+    ctx.strokeStyle = `rgba(${v},${v - 3},${v - 6},${0.07 + rnd() * 0.15})`;
     ctx.lineWidth = w;
     ctx.beginPath();
     ctx.moveTo(x, 0);
-    const drift = (rnd() - 0.5) * 26;
+    const drift = (rnd() - 0.5) * 9;
     ctx.bezierCurveTo(x + drift, S * 0.33, x - drift * 0.8, S * 0.66, x + drift * 0.3, S);
     ctx.stroke();
   }
-  // 幾根特別亮的髮絲（反光）
-  for (let i = 0; i < 70; i++) {
-    const x = rnd() * S;
-    ctx.strokeStyle = `rgba(255,255,255,${0.25 + rnd() * 0.3})`;
-    ctx.lineWidth = 0.8 + rnd() * 1.2;
-    ctx.beginPath();
-    ctx.moveTo(x, rnd() * S * 0.3);
-    ctx.bezierCurveTo(x + 6, S * 0.4, x - 6, S * 0.7, x + 2, S * (0.7 + rnd() * 0.3));
-    ctx.stroke();
-  }
   if (withBand) {
-    // 頭頂一圈柔和的亮帶（天使環），邊緣再加一條很淡的第二圈
+    // 頭頂一圈寬而柔的亮帶（天使環）
     const g = ctx.createLinearGradient(0, 0, 0, S);
     g.addColorStop(0.0, "rgba(255,255,255,0)");
-    g.addColorStop(0.12, "rgba(255,255,255,0)");
-    g.addColorStop(0.2, "rgba(255,255,255,0.8)");
-    g.addColorStop(0.28, "rgba(255,255,255,0)");
-    g.addColorStop(0.6, "rgba(255,255,255,0)");
-    g.addColorStop(0.64, "rgba(255,255,255,0.18)");
-    g.addColorStop(0.68, "rgba(255,255,255,0)");
+    g.addColorStop(0.1, "rgba(255,255,255,0)");
+    g.addColorStop(0.22, "rgba(255,255,255,0.62)");
+    g.addColorStop(0.36, "rgba(255,255,255,0)");
     g.addColorStop(1, "rgba(255,255,255,0)");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, S, S);
     // 下緣略暗，像頭髮的內側陰影
     const d = ctx.createLinearGradient(0, S * 0.74, 0, S);
     d.addColorStop(0, "rgba(0,0,0,0)");
-    d.addColorStop(1, "rgba(0,0,0,0.3)");
+    d.addColorStop(1, "rgba(0,0,0,0.26)");
     ctx.fillStyle = d;
     ctx.fillRect(0, S * 0.74, S, S * 0.26);
+    // 頭頂的旋：所有髮絲在這裡收成一點，把紋路淡掉，才不會變成放射狀的皺縮
+    const pole = ctx.createLinearGradient(0, 0, 0, S * 0.09);
+    pole.addColorStop(0, "rgba(242,239,237,1)");
+    pole.addColorStop(1, "rgba(242,239,237,0)");
+    ctx.fillStyle = pole;
+    ctx.fillRect(0, 0, S, S * 0.09);
   } else {
-    // 髮束：根部較深、中段正常、髮尾通透變亮（像髮尾的光穿過去）
+    // 髮束：根部略深、中段一條柔柔的亮帶（綢緞般的光澤）、髮尾通透
     const g = ctx.createLinearGradient(0, 0, 0, S);
-    g.addColorStop(0, "rgba(0,0,0,0.3)");
-    g.addColorStop(0.3, "rgba(0,0,0,0)");
-    g.addColorStop(0.78, "rgba(255,255,255,0.14)");
-    g.addColorStop(1, "rgba(255,255,255,0.34)");
+    g.addColorStop(0, "rgba(0,0,0,0.2)");
+    g.addColorStop(0.22, "rgba(0,0,0,0)");
+    g.addColorStop(0.38, "rgba(255,255,255,0.3)");
+    g.addColorStop(0.52, "rgba(255,255,255,0)");
+    g.addColorStop(0.8, "rgba(255,255,255,0.08)");
+    g.addColorStop(1, "rgba(255,255,255,0.22)");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, S, S);
   }
@@ -110,19 +105,19 @@ function hairMaterial(color: string, band: boolean): MeshPhysicalMaterial {
   const tex = band ? capTex : lockTex;
   const m = new MeshPhysicalMaterial({
     color,
-    roughness: 0.34,
-    clearcoat: 0.45,
-    clearcoatRoughness: 0.2,
-    sheen: 0.35,
-    sheenRoughness: 0.45,
-    sheenColor: lighten(color, 0.35),
-    anisotropy: 0.65,
-    envMapIntensity: 0.85,
+    roughness: 0.42,
+    clearcoat: 0.3,
+    clearcoatRoughness: 0.32,
+    sheen: 0.14,
+    sheenRoughness: 0.55,
+    sheenColor: lighten(color, 0.2),
+    // 不用 anisotropy：沒有切線資料時，它在頭頂會縮成星形、髮束上會出現一格一格的三角面
+    envMapIntensity: 0.75,
   });
   if (tex) {
     m.map = tex;
-    m.bumpMap = tex; // 髮絲的細微凹凸：高光會沿著一根一根的髮絲斷開，不是一整片平滑的亮面
-    m.bumpScale = 0.9;
+    m.bumpMap = tex; // 只留一點點髮絲的細紋；凹凸太強高光會碎成玻璃碴，頭髮就不柔順了
+    m.bumpScale = 0.18;
   }
   return m;
 }
@@ -220,20 +215,20 @@ function bangLayer(
   const phase = o.phase ?? 0;
   const tipY = o.tipY ?? 0.082;
   const n = o.count ?? 7;
-  const w = (o.width ?? 0.052) * (o.widthK ?? 1);
+  const w = (o.width ?? 0.06) * (o.widthK ?? 1);
   for (let i = 0; i < n; i++) {
     const u = Math.min(1, Math.max(0, (i + phase) / (n - 1))); // 0..1，從左到右
     const spread = -1.12 + u * 2.24;
     const edge = Math.abs(spread) / 1.12; // 越靠邊越長
-    const tip = tipY + (o.tipK ?? 0) - 0.03 * edge * edge + 0.012 * Math.sin(i * 2.1 + phase * 3);
+    const tip = tipY + (o.tipK ?? 0) - 0.022 * edge * edge + 0.005 * Math.sin(i * 2.1 + phase * 3);
     const swing = sweep * (0.1 + 0.18 * (1 - edge * 0.4));
     const pts = [
-      onHead(spread * 0.55, 0.205, 0.214 - inset),
-      onHead(spread * 0.92, 0.152, 0.218 - inset),
+      onHead(spread * 0.55, 0.2, 0.206 - inset),
+      onHead(spread * 0.92, 0.152, 0.214 - inset),
       onHead(spread * 0.98 + swing * 0.7, 0.118, 0.222 - inset),
       onHead(spread * 0.98 + swing * 1.45, tip, 0.224 - inset),
     ];
-    lock(g, mats.lock, pts, w, w * 0.5, "hairLock", { flat: 0.5, radial: 12, segments: 26, root: 0.16 });
+    lock(g, mats.lock, pts, w, w * 0.62, "hairLock", { flat: 0.45, radial: 14, segments: 32, root: 0.3 });
   }
 }
 
@@ -250,7 +245,7 @@ function sideLocks(g: Group, mats: Mats, o: { len?: number; width?: number; inwa
         onHead(s * (1.52 + dl * 0.4) - s * inward * 0.4, len * 0.55 - 0.02, 0.232),
         onHead(s * (1.45 + dl * 0.5) - s * inward, len, 0.228),
       ];
-      lock(g, mats.lock, pts, w * dw, w * 0.45, "hairSide", { flat: 0.6, radial: 10 });
+      lock(g, mats.lock, pts, w * dw, w * 0.5, "hairSide", { flat: 0.6, radial: 14, segments: 32, root: 0.22 });
     }
   }
 }
@@ -329,27 +324,6 @@ function curl(g: Group, mat: MeshPhysicalMaterial, root: Vector3, dir: Vector3, 
   lock(g, mat, pts, 0.026, 0.012, "hairCurl", { flat: 1, radial: 7, segments: 44 });
 }
 
-// 飄起來的幾根細細髮絲（頭頂與瀏海邊），讓輪廓不是一刀切的硬邊。很少、很細，不吃效能。
-function flyaways(g: Group, mats: Mats, seed: number): void {
-  const rnd = seeded(seed);
-  for (let i = 0; i < 7; i++) {
-    const lon = (rnd() - 0.5) * 2.6;
-    const y = 0.13 + rnd() * 0.07;
-    const root = onHead(lon, y, 0.21);
-    const out = onHead(lon, y, 1).normalize();
-    const len = 0.03 + rnd() * 0.035;
-    const bend = (rnd() - 0.5) * 0.03;
-    const side = new Vector3(Math.cos(lon), 0, -Math.sin(lon));
-    const pts = [
-      root,
-      root.clone().addScaledVector(out, len * 0.45).addScaledVector(side, bend * 0.5),
-      root.clone().addScaledVector(out, len * 0.85).addScaledVector(side, bend).add(new Vector3(0, -len * 0.25, 0)),
-      root.clone().addScaledVector(out, len).addScaledVector(side, bend * 1.6).add(new Vector3(0, -len * 0.55, 0)),
-    ];
-    lock(g, mats.lock, pts, 0.0026, 0.0007, "hairFly", { flat: 1, radial: 4, segments: 10 });
-  }
-}
-
 export function buildHair(look: HairLook): Group {
   const g = new Group();
   g.name = "hair";
@@ -401,10 +375,11 @@ export function buildHair(look: HairLook): Group {
         for (let i = 0; i <= 10; i++) {
           const t = i / 10;
           const a = a0 + t * 3.2;
-          const rr = 0.113 * (0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, t * 1.15)));
-          pts.push(top.clone().add(new Vector3(Math.cos(a) * rr, 0.1 - t * 0.2, Math.sin(a) * rr)));
+          const dy = 0.1 - t * 0.2;
+          const rr = Math.sqrt(Math.max(0, 0.112 * 0.112 - dy * dy)) * 1.005; // 貼著髮包的球面走，不會戳出來
+          pts.push(top.clone().add(new Vector3(Math.cos(a) * rr, dy, Math.sin(a) * rr)));
         }
-        lock(g, mats.lock, pts, 0.014, 0.006, "hairBunLock", { flat: 1, radial: 6, segments: 24 });
+        lock(g, mats.lock, pts, 0.014, 0.006, "hairBunLock", { flat: 0.6, radial: 8, segments: 24, root: 0.3 });
       }
       scrunchie(g, tie, new Vector3(0, 0.215, -0.04), 0.062);
       sideLocks(g, mats, { len: -0.18, width: 0.03 });
@@ -504,10 +479,10 @@ export function buildHair(look: HairLook): Group {
         const lon = 1.2 + (i / 8) * (TAU - 2.4);
         const y = i % 2 ? -0.03 : 0.0;
         const pts = [onHead(lon, y + 0.04, 0.216), onHead(lon, y - 0.04, 0.236), onHead(lon + (i % 2 ? 0.2 : -0.2), y - 0.1, 0.25)];
-        lock(g, mats.lock, pts, 0.034, 0.008, "hairTuft", { flat: 0.7 });
+        lock(g, mats.lock, pts, 0.036, 0.01, "hairTuft", { flat: 0.7, radial: 12, segments: 20, root: 0.4 });
       }
       for (const s of [-1, 1]) {
-        lock(g, mats.lock, [onHead(s * 1.4, 0.05, 0.216), onHead(s * 1.55, -0.04, 0.23), onHead(s * 1.5, -0.1, 0.236)], 0.03, 0.01, "hairTuft", { flat: 0.7 });
+        lock(g, mats.lock, [onHead(s * 1.4, 0.05, 0.216), onHead(s * 1.55, -0.04, 0.23), onHead(s * 1.5, -0.1, 0.236)], 0.032, 0.012, "hairTuft", { flat: 0.7, radial: 12, segments: 20, root: 0.4 });
       }
       bangs(g, mats, { sweep: 1, count: 8, tipY: 0.1 });
       break;
@@ -525,10 +500,11 @@ export function buildHair(look: HairLook): Group {
           for (let i = 0; i <= 8; i++) {
             const t = i / 8;
             const a = a0 + t * 3;
-            const rr = 0.09 * (0.5 + 0.5 * Math.sin(Math.PI * Math.min(1, t * 1.1)));
-            pts.push(at.clone().add(new Vector3(Math.cos(a) * rr, 0.08 - t * 0.16, Math.sin(a) * rr)));
+            const dy = 0.08 - t * 0.16;
+            const rr = Math.sqrt(Math.max(0, 0.087 * 0.087 - dy * dy)) * 1.005; // 貼著髮髻的球面
+            pts.push(at.clone().add(new Vector3(Math.cos(a) * rr, dy, Math.sin(a) * rr)));
           }
-          lock(g, mats.lock, pts, 0.012, 0.005, "hairBunLock", { flat: 1, radial: 6, segments: 20 });
+          lock(g, mats.lock, pts, 0.012, 0.005, "hairBunLock", { flat: 0.6, radial: 8, segments: 20, root: 0.3 });
         }
         scrunchie(g, tie, new Vector3(s * 0.15, 0.19, -0.03), 0.052, new Vector3(0, 0, s * 0.3));
       }
@@ -537,6 +513,5 @@ export function buildHair(look: HairLook): Group {
       break;
     }
   }
-  flyaways(g, mats, 7);
   return g;
 }

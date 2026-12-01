@@ -53,6 +53,7 @@ import {
   withFabric,
   type ColorInput,
 } from "./kit.ts";
+import { EYE_Y } from "./face.ts";
 
 const TAU = Math.PI * 2;
 
@@ -114,7 +115,7 @@ export function buildGlasses(look: GlassesLook, eyeGap: number): Group {
     const rim = frameOf(outline, 0.8, 0.014, frameMat, "glassesFrame");
     const lens = lensOf(outline, 0.8, lensMat, "glassesLens");
     for (const m of [rim, lens]) {
-      m.position.set(side * eyeGap, 0, 0.204);
+      m.position.set(side * eyeGap, EYE_Y + 0.006, 0.204);
       if (side < 0) m.scale.x = -1; // 左右鏡片鏡射，貓眼的上翹才會朝外
     }
     g.add(rim, lens);

@@ -29,7 +29,8 @@ const THETA0 = 0.85;
 const THETA_LEN = 1.5;
 const W = 880;
 const H = 600;
-const EYE_Y = -0.016;
+// 眼睛偏低、嘴巴小、臉頰圓：臉部下半部的「娃娃臉」比例才可愛
+export const EYE_Y = -0.03;
 
 // 頭的形狀：球形，下巴收窄一點，臉頰稍微飽滿。臉貼片也要套同樣的變形才會貼合。
 export function deformHead(geo: SphereGeometry, grow = 0): void {
@@ -39,9 +40,9 @@ export function deformHead(geo: SphereGeometry, grow = 0): void {
     let y = pos.getY(i);
     let z = pos.getZ(i);
     const t = Math.max(0, -y / HEAD_R); // 0 在眼睛以上，1 在下巴
-    const k = 1 - 0.17 * Math.pow(t, 1.5);
+    const k = 1 - 0.135 * Math.pow(t, 1.45) + 0.025 * Math.sin(Math.PI * Math.min(1, t * 1.1)); // 臉頰略鼓、下巴圓
     x *= k;
-    z *= 1 - 0.1 * Math.pow(t, 1.5);
+    z *= 1 - 0.08 * Math.pow(t, 1.5);
     y *= 1 + 0.02 * t;
     const len = Math.hypot(x, y, z);
     if (grow > 0 && len > 0) {
@@ -80,8 +81,8 @@ type Ctx = CanvasRenderingContext2D;
 
 function drawEye(ctx: Ctx, spec: FaceSpec, side: number, open: number): void {
   const [cx, cy] = toPixel(side * spec.eyeGap, EYE_Y);
-  const rx = spec.eyeSize * 1.22 * K;
-  const ry = spec.eyeSize * 1.62 * K * Math.max(0.0001, open);
+  const rx = spec.eyeSize * 1.3 * K;
+  const ry = spec.eyeSize * 1.52 * K * Math.max(0.0001, open);
   const outer = side; // 外側（朝臉頰）的方向
   const lashColor = hexCss(darken(spec.hair, 0.55));
 
@@ -150,7 +151,7 @@ function drawEye(ctx: Ctx, spec: FaceSpec, side: number, open: number): void {
   ctx.scale(1, ry / rx);
   const limbal = ctx.createRadialGradient(0, 0, rx * 0.72, 0, 0, rx);
   limbal.addColorStop(0, "rgba(0,0,0,0)");
-  limbal.addColorStop(1, "rgba(15,5,12,0.42)");
+  limbal.addColorStop(1, "rgba(15,5,12,0.3)");
   ctx.fillStyle = limbal;
   ctx.fillRect(-rx, -rx, rx * 2, rx * 2);
   ctx.restore();
@@ -165,7 +166,7 @@ function drawEye(ctx: Ctx, spec: FaceSpec, side: number, open: number): void {
   // 瞳孔
   ctx.fillStyle = "rgba(20,10,16,0.96)";
   ctx.beginPath();
-  ctx.ellipse(cx, cy - ry * 0.04, rx * 0.4, ry * 0.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy - ry * 0.03, rx * 0.37, ry * 0.47, 0, 0, Math.PI * 2);
   ctx.fill();
 
   // 高光：一大一小加一點閃光
@@ -178,9 +179,16 @@ function drawEye(ctx: Ctx, spec: FaceSpec, side: number, open: number): void {
   ctx.fill();
   ctx.globalAlpha = 0.75;
   ctx.beginPath();
-  ctx.arc(cx + rx * 0.02, cy + ry * 0.66, rx * 0.065, 0, Math.PI * 2);
+  ctx.arc(cx + rx * 0.02, cy + ry * 0.66, rx * 0.075, 0, Math.PI * 2);
   ctx.fill();
   ctx.globalAlpha = 1;
+  // 下緣一彎淡淡的水光，眼睛看起來水汪汪
+  ctx.strokeStyle = "rgba(255,255,255,0.38)";
+  ctx.lineWidth = rx * 0.07;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, rx * 0.8, ry * 0.8, 0, Math.PI * 0.2, Math.PI * 0.8);
+  ctx.stroke();
   ctx.restore();
 
   // 上眼線：粗而深，往外側拉出一個翹起的眼尾
@@ -188,31 +196,32 @@ function drawEye(ctx: Ctx, spec: FaceSpec, side: number, open: number): void {
   ctx.fillStyle = lashColor;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  ctx.lineWidth = rx * 0.3;
+  ctx.lineWidth = rx * 0.17;
   ctx.beginPath();
   ctx.ellipse(cx, cy, rx * 1.02, ry * 1.02, 0, Math.PI * 1.04, Math.PI * 1.96);
   ctx.stroke();
+  // 眼尾：小小的、圓潤的上揚，不是銳利的尖角
   ctx.beginPath();
-  ctx.moveTo(cx + outer * rx * 0.86, cy - ry * 0.5);
-  ctx.quadraticCurveTo(cx + outer * rx * 1.25, cy - ry * 0.52, cx + outer * rx * 1.5, cy - ry * 0.86);
-  ctx.quadraticCurveTo(cx + outer * rx * 1.18, cy - ry * 0.62, cx + outer * rx * 0.74, cy - ry * 0.28);
+  ctx.moveTo(cx + outer * rx * 0.88, cy - ry * 0.46);
+  ctx.quadraticCurveTo(cx + outer * rx * 1.2, cy - ry * 0.5, cx + outer * rx * 1.34, cy - ry * 0.72);
+  ctx.quadraticCurveTo(cx + outer * rx * 1.12, cy - ry * 0.58, cx + outer * rx * 0.78, cy - ry * 0.3);
   ctx.closePath();
   ctx.fill();
   // 上睫毛
   ctx.lineWidth = rx * 0.11;
-  for (const f of [0.3, 0.5, 0.67, 0.81, 0.93]) {
+  for (const f of [0.64, 0.82, 0.95]) {
     const ex = cx + outer * rx * f;
     const ey = cy - ry * Math.sqrt(Math.max(0, 1 - f * f)) * 1.02;
-    const len = 0.2 + 0.2 * f; // 越靠眼尾越長
-    ctx.lineWidth = rx * (0.065 + 0.04 * f);
+    const len = 0.13 + 0.12 * f; // 只在眼尾幾根，越靠眼尾越長
+    ctx.lineWidth = rx * (0.05 + 0.035 * f);
     ctx.beginPath();
     ctx.moveTo(ex, ey);
     ctx.quadraticCurveTo(ex + outer * rx * len * 0.35, ey - ry * len * 0.9, ex + outer * rx * len * 1.1, ey - ry * len * 1.25);
     ctx.stroke();
   }
   // 雙眼皮的摺線：在上眼線上方一點，淡淡的細線
-  ctx.strokeStyle = "rgba(125,72,72,0.5)";
-  ctx.lineWidth = rx * 0.055;
+  ctx.strokeStyle = "rgba(125,72,72,0.34)";
+  ctx.lineWidth = rx * 0.05;
   ctx.beginPath();
   ctx.ellipse(cx + outer * rx * 0.04, cy - ry * 0.1, rx * 1.02, ry * 1.2, 0, Math.PI * 1.14, Math.PI * 1.86);
   ctx.stroke();
@@ -223,43 +232,54 @@ function drawEye(ctx: Ctx, spec: FaceSpec, side: number, open: number): void {
   ctx.beginPath();
   ctx.ellipse(cx, cy, rx * 0.98, ry * 0.99, 0, Math.PI * 0.12, Math.PI * 0.88);
   ctx.stroke();
+  // 眼睛下方一抹粉粉的臥蠶，笑起來才甜
+  const under = ctx.createRadialGradient(cx, cy + ry * 1.12, 0, cx, cy + ry * 1.12, rx * 0.95);
+  under.addColorStop(0, "rgba(255,150,165,0.3)");
+  under.addColorStop(1, "rgba(255,150,165,0)");
+  ctx.fillStyle = under;
+  ctx.fillRect(cx - rx, cy + ry * 0.9, rx * 2, ry * 0.9);
 }
 
 function drawBrow(ctx: Ctx, spec: FaceSpec, side: number): void {
-  const browY = EYE_Y + spec.eyeSize * 1.62 + 0.03;
-  const half = spec.eyeSize * 1.15;
+  const browY = EYE_Y + spec.eyeSize * 1.52 + 0.03;
+  const half = spec.eyeSize * 1.0;
   const [x0, y0] = toPixel(side * (spec.eyeGap - half), browY - 0.004);
   const [x1, y1] = toPixel(side * spec.eyeGap, browY + 0.012);
   const [x2, y2] = toPixel(side * (spec.eyeGap + half * 1.05), browY - 0.002);
   ctx.strokeStyle = hexCss(darken(spec.hair, 0.3));
-  ctx.globalAlpha = 0.85;
+  ctx.globalAlpha = 0.62;
   ctx.lineCap = "round";
-  // 眉毛用三段漸細的線畫：眉頭粗、眉尾細
-  const segs: [number, number][] = [[0.0085, 0], [0.0065, 0.5], [0.004, 1]];
-  for (let i = 0; i < segs.length; i++) {
-    const t0 = i / segs.length;
-    const t1 = (i + 1) / segs.length;
-    const pt = (t: number): [number, number] => [
-      (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * x1 + t * t * x2,
-      (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * y1 + t * t * y2,
-    ];
-    const a = pt(t0);
-    const b = pt(t1);
-    ctx.lineWidth = segs[i][0] * K;
-    ctx.beginPath();
-    ctx.moveTo(a[0], a[1]);
-    ctx.lineTo(b[0], b[1]);
-    ctx.stroke();
+  // 眉毛：一整塊由粗（眉頭）漸細到眉尾的弧形，一次填滿（分段畫半透明線會出現一顆一顆的珠子）
+  const N = 16;
+  const up: [number, number][] = [];
+  const dn: [number, number][] = [];
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    const px = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * x1 + t * t * x2;
+    const py = (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * y1 + t * t * y2;
+    const dx = 2 * (1 - t) * (x1 - x0) + 2 * t * (x2 - x1);
+    const dy = 2 * (1 - t) * (y1 - y0) + 2 * t * (y2 - y1);
+    const len = Math.hypot(dx, dy) || 1;
+    const hw = ((0.0058 - 0.0034 * t * t) * K) / 2;
+    up.push([px - (dy / len) * hw, py + (dx / len) * hw]);
+    dn.push([px + (dy / len) * hw, py - (dx / len) * hw]);
   }
+  ctx.fillStyle = hexCss(darken(spec.hair, 0.3));
+  ctx.beginPath();
+  ctx.moveTo(up[0][0], up[0][1]);
+  for (const [x, y] of up) ctx.lineTo(x, y);
+  for (let i = dn.length - 1; i >= 0; i--) ctx.lineTo(dn[i][0], dn[i][1]);
+  ctx.closePath();
+  ctx.fill();
   ctx.globalAlpha = 1;
 }
 
 function drawBlush(ctx: Ctx, side: number): void {
-  const [cx, cy] = toPixel(side * 0.122, -0.066);
-  const r = 0.052 * K;
+  const [cx, cy] = toPixel(side * 0.128, -0.086);
+  const r = 0.06 * K;
   const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-  g.addColorStop(0, "rgba(255,110,135,0.62)");
-  g.addColorStop(0.6, "rgba(255,130,150,0.3)");
+  g.addColorStop(0, "rgba(255,105,135,0.58)");
+  g.addColorStop(0.6, "rgba(255,130,150,0.28)");
   g.addColorStop(1, "rgba(255,140,160,0)");
   ctx.fillStyle = g;
   ctx.save();
@@ -278,75 +298,75 @@ function drawBlush(ctx: Ctx, side: number): void {
 }
 
 function drawMouth(ctx: Ctx, spec: FaceSpec): void {
-  const my = -0.095;
-  const [cx, cy] = toPixel(0, my);
-  const w = 0.026 * K;
-  const lip = "#c1566a";
+  const [cx, cy] = toPixel(0, -0.113);
+  const lip = "#c85a73";
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   if (spec.mouth === "smile") {
-    // 上下唇：淡淡的粉色塊（下唇比較飽滿），加一點潤澤的反光
-    const lipFill = ctx.createLinearGradient(0, cy - 0.004 * K, 0, cy + 0.02 * K);
-    lipFill.addColorStop(0, "rgba(225,110,130,0.5)");
-    lipFill.addColorStop(1, "rgba(245,150,165,0.35)");
-    ctx.fillStyle = lipFill;
+    // 小小的微笑：像一彎月牙，下唇是一小塊飽滿的粉色，兩端各一個小梨渦
+    const w = 0.02 * K;
+    const d = 0.016 * K;
+    const body = ctx.createLinearGradient(0, cy, 0, cy + d);
+    body.addColorStop(0, "rgba(232,105,128,0.92)");
+    body.addColorStop(1, "rgba(250,150,168,0.9)");
+    ctx.fillStyle = body;
     ctx.beginPath();
-    ctx.moveTo(cx - w, cy - 0.003 * K);
-    ctx.quadraticCurveTo(cx, cy + 0.016 * K, cx + w, cy - 0.003 * K);
-    ctx.quadraticCurveTo(cx + w * 0.7, cy + 0.024 * K, cx, cy + 0.025 * K);
-    ctx.quadraticCurveTo(cx - w * 0.7, cy + 0.024 * K, cx - w, cy - 0.003 * K);
+    ctx.moveTo(cx - w, cy);
+    ctx.quadraticCurveTo(cx, cy + d * 1.55, cx + w, cy);
+    ctx.quadraticCurveTo(cx, cy + d * 0.42, cx - w, cy);
     ctx.fill();
     ctx.strokeStyle = lip;
-    ctx.lineWidth = 0.0055 * K;
+    ctx.lineWidth = 0.0026 * K;
     ctx.beginPath();
-    ctx.moveTo(cx - w, cy - 0.003 * K);
-    ctx.quadraticCurveTo(cx, cy + 0.016 * K, cx + w, cy - 0.003 * K);
+    ctx.moveTo(cx - w, cy);
+    ctx.quadraticCurveTo(cx, cy + d * 0.42, cx + w, cy);
     ctx.stroke();
-    // 嘴角小梨渦
-    ctx.lineWidth = 0.003 * K;
-    for (const s of [-1, 1]) {
+    ctx.lineWidth = 0.0024 * K;
+    for (const sd of [-1, 1]) {
       ctx.beginPath();
-      ctx.moveTo(cx + s * (w + 0.002 * K), cy - 0.0055 * K);
-      ctx.lineTo(cx + s * (w + 0.007 * K), cy - 0.0095 * K);
+      ctx.moveTo(cx + sd * (w + 0.0015 * K), cy - 0.0008 * K);
+      ctx.lineTo(cx + sd * (w + 0.005 * K), cy - 0.0045 * K);
       ctx.stroke();
     }
-    // 下唇的反光
-    ctx.fillStyle = "rgba(255,225,232,0.7)";
+    ctx.fillStyle = "rgba(255,235,240,0.75)";
     ctx.beginPath();
-    ctx.ellipse(cx - w * 0.12, cy + 0.0125 * K, w * 0.38, 0.0032 * K, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx - w * 0.1, cy + d * 0.68, w * 0.32, 0.0026 * K, 0, 0, Math.PI * 2);
     ctx.fill();
   } else {
-    // 張開的笑：深紅的嘴、白牙、粉色舌頭
-    const mw = spec.mouth === "grin" ? w * 1.2 : w * 0.95;
-    const mh = spec.mouth === "grin" ? 0.02 * K : 0.026 * K;
-    ctx.fillStyle = "#8f2e41";
+    // 張開的笑（D 形）：深色的口腔、一排小白牙、粉嫩的舌頭
+    const grin = spec.mouth === "grin";
+    const mw = (grin ? 0.027 : 0.021) * K;
+    const mh = (grin ? 0.016 : 0.021) * K;
+    const top = cy - 0.002 * K;
     ctx.beginPath();
-    ctx.moveTo(cx - mw, cy - 0.004 * K);
-    ctx.quadraticCurveTo(cx, cy + 0.004 * K, cx + mw, cy - 0.004 * K);
-    ctx.quadraticCurveTo(cx + mw * 0.8, cy + mh, cx, cy + mh * 1.05);
-    ctx.quadraticCurveTo(cx - mw * 0.8, cy + mh, cx - mw, cy - 0.004 * K);
+    ctx.moveTo(cx - mw, top);
+    ctx.quadraticCurveTo(cx, top + 0.005 * K, cx + mw, top);
+    ctx.bezierCurveTo(cx + mw * 0.92, top + mh * 1.25, cx - mw * 0.92, top + mh * 1.25, cx - mw, top);
+    ctx.closePath();
+    ctx.fillStyle = "#9d3449";
     ctx.fill();
     ctx.save();
     ctx.clip();
-    ctx.fillStyle = "#ff8fa3";
+    ctx.fillStyle = "#ff97ab";
     ctx.beginPath();
-    ctx.ellipse(cx, cy + mh * 0.95, mw * 0.55, mh * 0.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, top + mh * 1.02, mw * 0.62, mh * 0.5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "#fffafa";
-    ctx.fillRect(cx - mw, cy - 0.005 * K, mw * 2, 0.0065 * K);
+    ctx.fillRect(cx - mw * 0.78, top, mw * 1.56, 0.0055 * K);
     ctx.restore();
     ctx.strokeStyle = lip;
-    ctx.lineWidth = 0.0038 * K;
+    ctx.lineWidth = 0.0028 * K;
     ctx.beginPath();
-    ctx.moveTo(cx - mw, cy - 0.004 * K);
-    ctx.quadraticCurveTo(cx, cy + 0.004 * K, cx + mw, cy - 0.004 * K);
+    ctx.moveTo(cx - mw, top);
+    ctx.quadraticCurveTo(cx, top + 0.005 * K, cx + mw, top);
+    ctx.bezierCurveTo(cx + mw * 0.92, top + mh * 1.25, cx - mw * 0.92, top + mh * 1.25, cx - mw, top);
     ctx.stroke();
   }
 }
 
 function drawNose(ctx: Ctx): void {
-  const [cx, cy] = toPixel(0, -0.052);
-  const g = ctx.createRadialGradient(cx, cy + 0.003 * K, 0, cx, cy + 0.003 * K, 0.012 * K);
+  const [cx, cy] = toPixel(0, -0.078);
+  const g = ctx.createRadialGradient(cx, cy + 0.003 * K, 0, cx, cy + 0.003 * K, 0.0105 * K);
   g.addColorStop(0, "rgba(190,105,100,0.5)");
   g.addColorStop(1, "rgba(190,105,100,0)");
   ctx.fillStyle = g;
