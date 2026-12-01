@@ -48,8 +48,8 @@ export const PRESETS: PrincessPreset[] = [
     eye: 0x5a3a28,
     dress: 0xff8fb1,
     accent: 0xffd36b,
-    faceW: 1.0,
-    faceH: 1.0,
+    faceW: 0.97,
+    faceH: 1.03,
     eyeSize: 0.036,
     eyeGap: 0.079,
     mouth: "smile",
@@ -64,8 +64,8 @@ export const PRESETS: PrincessPreset[] = [
     eye: 0x2f6f55,
     dress: 0x5fcfc0,
     accent: 0xfff1a8,
-    faceW: 1.06,
-    faceH: 0.96,
+    faceW: 1.02,
+    faceH: 1.0,
     eyeSize: 0.039,
     eyeGap: 0.085,
     mouth: "open",
@@ -80,8 +80,8 @@ export const PRESETS: PrincessPreset[] = [
     eye: 0x7a58c4,
     dress: 0xa88bf0,
     accent: 0xf4f0ff,
-    faceW: 0.96,
-    faceH: 1.06,
+    faceW: 0.94,
+    faceH: 1.05,
     eyeSize: 0.033,
     eyeGap: 0.075,
     mouth: "smile",
@@ -175,7 +175,7 @@ export function createPrincess(preset: PrincessPreset, initial?: SceneLooks): Pr
   for (const side of [-1, 1]) {
     const ear = mesh(new SphereGeometry(0.03, 14, 10), earMat, "ear");
     ear.scale.set(0.42, 1, 0.78);
-    ear.position.set(side * 0.194, -0.03, -0.01);
+    ear.position.set(side * 0.19, -0.03, -0.01);
     head.add(ear);
   }
 

@@ -31,8 +31,11 @@ const W = 880;
 const H = 600;
 // 眼睛偏低、嘴巴小、臉頰圓：臉部下半部的「娃娃臉」比例才可愛
 export const EYE_Y = -0.03;
+const JAW_TAPER = 0.3; // 下巴處比球形窄多少（0＝圓臉）
+const CHIN_DROP = 0.15; // 下巴比球形往下多拉多少
 
-// 頭的形狀：球形，下巴收窄一點，臉頰稍微飽滿。臉貼片也要套同樣的變形才會貼合。
+// 頭的形狀：上半球保持圓（有頭髮遮著），從臉頰往下巴逐漸收窄、拉長，成為鵝蛋臉／瓜子臉，
+// 下巴小而有輪廓，臉頰不鼓。臉貼片也要套同樣的變形才會貼合。
 export function deformHead(geo: SphereGeometry, grow = 0): void {
   const pos = geo.getAttribute("position");
   for (let i = 0; i < pos.count; i++) {
@@ -40,10 +43,9 @@ export function deformHead(geo: SphereGeometry, grow = 0): void {
     let y = pos.getY(i);
     let z = pos.getZ(i);
     const t = Math.max(0, -y / HEAD_R); // 0 在眼睛以上，1 在下巴
-    const k = 1 - 0.135 * Math.pow(t, 1.45) + 0.025 * Math.sin(Math.PI * Math.min(1, t * 1.1)); // 臉頰略鼓、下巴圓
-    x *= k;
-    z *= 1 - 0.08 * Math.pow(t, 1.5);
-    y *= 1 + 0.02 * t;
+    x *= 1 - JAW_TAPER * Math.pow(t, 1.15); // 越靠近下巴越窄
+    z *= 1 - 0.14 * Math.pow(t, 1.5); // 下巴不要往前凸成圓球
+    y *= 1 + CHIN_DROP * Math.pow(t, 1.1); // 臉型拉長，下巴往下延伸
     const len = Math.hypot(x, y, z);
     if (grow > 0 && len > 0) {
       x += (x / len) * grow;
