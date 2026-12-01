@@ -30,10 +30,19 @@ import {
   makeSession,
   pickSymbols,
   poolFor,
+  type GradeResult,
   type Level,
   type Question,
   type ZhuyinSymbol,
 } from "./learning/quiz.ts";
+import {
+  equationReading,
+  gradeMath,
+  makeMathSession,
+  MATH_TIERS,
+  type MathQuestion,
+  type MathTier,
+} from "./math/quiz.ts";
 import { isMatch, makeConnectRounds, type ConnectRound } from "./learning/connect.ts";
 import type { FocusPart } from "./room/princess.ts";
 import { mountRoom, type RoomApi } from "./room/scene.ts";
@@ -52,6 +61,7 @@ const SESSION_LENGTH = 10; // 聽一聽：一局幾題
 const CONNECT_ROUNDS = 4; // 連一連：一局幾輪
 const CONNECT_PAIRS = 3; // 連一連：每輪連幾組
 const DRILL_LENGTH = 5; // 描一描：一局幾個符號
+const MATH_LENGTH = 10; // 算一算：一局幾題
 const NEXT_DELAY_MS = 1300;
 const CONNECT_DELAY_MS = 1000;
 const COIN_KEY = "zhuyin.coins";
@@ -63,7 +73,7 @@ const LEVELS: Level[] = ["初階", "中階", "高階"];
 
 type View = "learn" | "trace" | "quiz" | "pet" | "shop";
 type LearnMode = "symbols" | "spell";
-type QuizMode = "listen" | "connect" | "trace"; // 測驗的三種玩法：聽一聽、連一連、描一描
+type QuizMode = "listen" | "connect" | "trace" | "math"; // 測驗的四種玩法：聽一聽、連一連、描一描、算一算
 
 interface ConnectState {
   rounds: ConnectRound[];
@@ -93,6 +103,8 @@ interface State {
   correct: number;
   connect: ConnectState | null; // 連一連
   drill: DrillState | null; // 描一描
+  mathTier: MathTier; // 算一算：個位數、十位數、百位數
+  math: MathQuestion[]; // 算一算：這一局的題目（index、correct 與聽一聽共用）
   locked: boolean;
   coins: number;
   wardrobe: Wardrobe;
@@ -206,6 +218,8 @@ const state: State = {
   correct: 0,
   connect: null,
   drill: null,
+  mathTier: "個位數",
+  math: [],
   locked: false,
   coins: loadCoins(),
   wardrobe: loadWardrobe(),
@@ -240,6 +254,10 @@ function startMode(mode: QuizMode): void {
       missed: new Array<boolean>(CONNECT_PAIRS).fill(false),
       firstTry: 0,
     };
+  } else if (mode === "math") {
+    state.math = makeMathSession(state.mathTier, MATH_LENGTH);
+    state.index = 0;
+    state.correct = 0;
   } else {
     state.drill = { symbols: pickSymbols(pool, DRILL_LENGTH), index: 0, passed: 0 };
   }
@@ -265,6 +283,7 @@ function finished(): boolean {
   if (state.mode === "listen") return state.index >= state.questions.length;
   if (state.mode === "connect") return !state.connect || state.connect.round >= state.connect.rounds.length;
   if (state.mode === "trace") return !state.drill || state.drill.index >= state.drill.symbols.length;
+  if (state.mode === "math") return state.index >= state.math.length;
   return false;
 }
 
@@ -373,7 +392,19 @@ function render(): void {
     });
     tabs.append(voiceBtn);
   }
-  if (state.view === "quiz") {
+  if (state.view === "quiz" && state.mode === "math") {
+    // 算一算有自己的三個難度：個位數、十位數、百位數
+    tabs.append(
+      tabGroup(
+        MATH_TIERS.map((t) => ({ value: t, label: t })),
+        state.mathTier,
+        (t) => {
+          state.mathTier = t;
+          startMode("math"); // 換難度，重新開始
+        },
+      ),
+    );
+  } else if (state.view === "quiz") {
     tabs.append(
       tabGroup(
         LEVELS.map((l) => ({ value: l, label: l })),
@@ -420,6 +451,7 @@ function render(): void {
   }
   if (state.mode === "connect") renderConnect();
   else if (state.mode === "trace") renderDrill();
+  else if (state.mode === "math") renderMath(state.math[state.index]);
   else renderQuestion(state.questions[state.index]);
 }
 
@@ -437,11 +469,12 @@ function progressRow(label: string, fraction: number): HTMLElement {
   return progress;
 }
 
-// ---------- 測驗選單：聽一聽、連一連、描一描 ----------
+// ---------- 測驗選單：聽一聽、連一連、描一描、算一算 ----------
 const MENU: { mode: QuizMode; icon: string; name: string; desc: string }[] = [
   { mode: "listen", icon: "👂", name: "聽一聽", desc: "聽聲音，選出注音" },
   { mode: "connect", icon: "🔗", name: "連一連", desc: "把聲音連到注音" },
   { mode: "trace", icon: "✏️", name: "描一描", desc: "照筆順描注音" },
+  { mode: "math", icon: "🔢", name: "算一算", desc: "加法、減法" },
 ];
 
 function renderMenu(): void {
@@ -484,8 +517,17 @@ function renderQuestion(q: Question): void {
 function onAnswer(q: Question, chosen: string, choices: HTMLElement, feedback: HTMLElement): void {
   if (state.locked) return;
   state.locked = true;
+  settleAnswer(gradeAnswer(q, chosen), q.answer, chosen, choices, feedback);
+}
 
-  const result = gradeAnswer(q, chosen);
+// 聽一聽、算一算共用：發金幣、寵物經驗，標出對錯，稍後換下一題
+function settleAnswer(
+  result: GradeResult,
+  answer: string,
+  chosen: string,
+  choices: HTMLElement,
+  feedback: HTMLElement,
+): void {
   state.coins = applyCoinDelta(state.coins, result.coinDelta);
   saveCoins(state.coins);
   if (result.correct) {
@@ -497,7 +539,7 @@ function onAnswer(q: Question, chosen: string, choices: HTMLElement, feedback: H
 
   for (const node of Array.from(choices.children) as HTMLButtonElement[]) {
     node.disabled = true;
-    if (node.textContent === q.answer) node.classList.add("correct");
+    if (node.textContent === answer) node.classList.add("correct");
     else if (node.textContent === chosen) node.classList.add("wrong");
   }
 
@@ -507,9 +549,7 @@ function onAnswer(q: Question, chosen: string, choices: HTMLElement, feedback: H
   } else {
     feedback.className = "feedback bad";
     feedback.textContent =
-      result.coinDelta < 0
-        ? `再試試看！金幣 ${result.coinDelta}`
-        : `答案是 ${q.answer}，再試試看！`;
+      result.coinDelta < 0 ? `再試試看！金幣 ${result.coinDelta}` : `答案是 ${answer}，再試試看！`;
   }
 
   state.index += 1;
@@ -518,6 +558,45 @@ function onAnswer(q: Question, chosen: string, choices: HTMLElement, feedback: H
     render();
     autoSpeak();
   }, NEXT_DELAY_MS);
+}
+
+// 算一算：大大的算式，下面四個答案選項
+function renderMath(q: MathQuestion): void {
+  const progress = progressRow(`${state.index + 1} / ${state.math.length}`, state.index / state.math.length);
+
+  const prompt = el("div", "prompt math-prompt");
+  const eq = el("div", "math-equation");
+  eq.setAttribute("role", "img");
+  eq.setAttribute("aria-label", equationReading(q));
+  const op = q.op === "+" ? "+" : "−";
+  eq.append(
+    el("span", "num", String(q.a)),
+    el("span", "op", op),
+    el("span", "num", String(q.b)),
+    el("span", "op", "="),
+    el("span", "blank", "?"),
+  );
+  // 還不太會認數字的小朋友，可以按喇叭聽題目
+  const say = el("button", "math-say", "🔈");
+  say.type = "button";
+  say.setAttribute("aria-label", "唸題目給我聽");
+  say.addEventListener("click", () => speak(equationReading(q)));
+  prompt.append(eq, say);
+
+  const choices = el("div", "choices");
+  const feedback = el("div", "feedback");
+  feedback.setAttribute("aria-live", "polite");
+  for (const choice of q.choices) {
+    const b = el("button", "choice", String(choice));
+    b.type = "button";
+    b.addEventListener("click", () => {
+      if (state.locked) return;
+      state.locked = true;
+      settleAnswer(gradeMath(q, choice), String(q.answer), String(choice), choices, feedback);
+    });
+    choices.append(b);
+  }
+  quizRoot.append(progress, prompt, choices, feedback);
 }
 
 // ---------- 寵物 ----------
@@ -1222,6 +1301,9 @@ function renderSummary(): void {
     label = "描好";
     right = state.drill.passed;
     total = state.drill.symbols.length;
+  } else if (state.mode === "math") {
+    label = `${state.mathTier}　答對`;
+    total = state.math.length;
   }
   const box = el("div", "summary");
   box.append(
@@ -1264,7 +1346,7 @@ if (roomApi) {
       wardrobe: () => state.wardrobe,
       coins: () => state.coins,
       catalog: CATALOG,
-      answer: () => state.questions[state.index]?.answer ?? null, // 聽一聽：目前這題的答案
+      answer: () => (state.mode === "math" ? String(state.math[state.index]?.answer ?? "") : state.questions[state.index]?.answer) ?? null, // 聽一聽、算一算：目前這題的答案
       pets: () => state.petBook,
       awardExp: awardPetExp,
       tick: tickPets,

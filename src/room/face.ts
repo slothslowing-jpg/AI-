@@ -31,8 +31,13 @@ const W = 880;
 const H = 600;
 // 眼睛偏低、嘴巴小、臉頰圓：臉部下半部的「娃娃臉」比例才可愛
 export const EYE_Y = -0.03;
-const JAW_TAPER = 0.3; // 下巴處比球形窄多少（0＝圓臉）
+export const SKULL_W = 0.86; // 整顆頭的橫向寬度（1＝正圓）；太大會讓額頭、太陽穴那一段顯得過寬
+const JAW_TAPER = 0.22; // 下巴處再比臉頰窄多少（0＝不收）
 const CHIN_DROP = 0.15; // 下巴比球形往下多拉多少
+// 五官是畫在「圓球」座標上，頭收窄後會被一起壓扁；這裡把眼睛的寬度與位置補回來，眼睛才不會變成直長的橢圓。
+// 眼距比原本略近、眼睛略小，眼睛離臉的邊緣才有空間。
+export const EYE_GAP_SCALE = 0.93; // 眼距（實際）相對原本
+const EYE_W_SCALE = 0.95; // 眼寬（實際）相對原本
 
 // 頭的形狀：上半球保持圓（有頭髮遮著），從臉頰往下巴逐漸收窄、拉長，成為鵝蛋臉／瓜子臉，
 // 下巴小而有輪廓，臉頰不鼓。臉貼片也要套同樣的變形才會貼合。
@@ -43,7 +48,7 @@ export function deformHead(geo: SphereGeometry, grow = 0): void {
     let y = pos.getY(i);
     let z = pos.getZ(i);
     const t = Math.max(0, -y / HEAD_R); // 0 在眼睛以上，1 在下巴
-    x *= 1 - JAW_TAPER * Math.pow(t, 1.15); // 越靠近下巴越窄
+    x *= SKULL_W * (1 - JAW_TAPER * Math.pow(t, 1.15)); // 上半部先整體收窄，越靠近下巴再收窄
     z *= 1 - 0.14 * Math.pow(t, 1.5); // 下巴不要往前凸成圓球
     y *= 1 + CHIN_DROP * Math.pow(t, 1.1); // 臉型拉長，下巴往下延伸
     const len = Math.hypot(x, y, z);
@@ -82,8 +87,8 @@ const K = W / (HEAD_R * LON); // 每 1 單位長度的像素數
 type Ctx = CanvasRenderingContext2D;
 
 function drawEye(ctx: Ctx, spec: FaceSpec, side: number, open: number): void {
-  const [cx, cy] = toPixel(side * spec.eyeGap, EYE_Y);
-  const rx = spec.eyeSize * 1.3 * K;
+  const [cx, cy] = toPixel((side * spec.eyeGap * EYE_GAP_SCALE) / SKULL_W, EYE_Y);
+  const rx = (spec.eyeSize * 1.3 * K * EYE_W_SCALE) / SKULL_W;
   const ry = spec.eyeSize * 1.52 * K * Math.max(0.0001, open);
   const outer = side; // 外側（朝臉頰）的方向
   const lashColor = hexCss(darken(spec.hair, 0.55));
@@ -244,10 +249,11 @@ function drawEye(ctx: Ctx, spec: FaceSpec, side: number, open: number): void {
 
 function drawBrow(ctx: Ctx, spec: FaceSpec, side: number): void {
   const browY = EYE_Y + spec.eyeSize * 1.52 + 0.03;
-  const half = spec.eyeSize * 1.0;
-  const [x0, y0] = toPixel(side * (spec.eyeGap - half), browY - 0.004);
-  const [x1, y1] = toPixel(side * spec.eyeGap, browY + 0.012);
-  const [x2, y2] = toPixel(side * (spec.eyeGap + half * 1.05), browY - 0.002);
+  const gap = (spec.eyeGap * EYE_GAP_SCALE) / SKULL_W;
+  const half = (spec.eyeSize * 1.0 * EYE_W_SCALE) / SKULL_W;
+  const [x0, y0] = toPixel(side * (gap - half), browY - 0.004);
+  const [x1, y1] = toPixel(side * gap, browY + 0.012);
+  const [x2, y2] = toPixel(side * (gap + half * 1.05), browY - 0.002);
   ctx.strokeStyle = hexCss(darken(spec.hair, 0.3));
   ctx.globalAlpha = 0.62;
   ctx.lineCap = "round";

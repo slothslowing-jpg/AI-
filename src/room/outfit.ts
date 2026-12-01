@@ -99,7 +99,7 @@ function lensOutline(shape: GlassesLook["shape"]): Shape {
   }
 }
 
-export function buildGlasses(look: GlassesLook, eyeGap: number): Group {
+export function buildGlasses(look: GlassesLook, eyeGap: number, headHalfW = 0.2): Group {
   const g = new Group();
   g.name = "glasses";
   const frameMat = glossy(look.frame, 0.8, 0.3, true);
@@ -116,12 +116,12 @@ export function buildGlasses(look: GlassesLook, eyeGap: number): Group {
     const lens = lensOf(outline, 0.8, lensMat, "glassesLens");
     for (const m of [rim, lens]) {
       m.position.set(side * eyeGap, EYE_Y + 0.006, 0.204);
-      if (side < 0) m.scale.x = -1; // 左右鏡片鏡射，貓眼的上翹才會朝外
+      m.scale.x = side < 0 ? -0.92 : 0.92; // 左右鏡片鏡射，貓眼的上翹才會朝外；頭收窄了，鏡片也略縮
     }
     g.add(rim, lens);
     // 鏡腳：從鏡框外側往後繞到頭的側面
     const x0 = side * (eyeGap + 0.07);
-    const x1 = side * 0.2;
+    const x1 = side * headHalfW;
     const dx = x1 - x0;
     const dz = -0.2;
     const arm = box(0.008, 0.008, Math.hypot(dx, dz), frameMat, "glassesArm");

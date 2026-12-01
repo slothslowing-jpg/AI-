@@ -2,7 +2,7 @@ import { Color, Group, Mesh, SphereGeometry, TorusGeometry, Vector3, type Materi
 import type { SceneLooks } from "../shop/wardrobe.ts";
 import type { PoseParams } from "./controller.ts";
 import { clearGroup, disposeMaterial, limbGeometry, mesh, shadowAll, skinMaterial } from "./kit.ts";
-import { deformHead, faceGeometry, faceMaterial, faceTextures, HEAD_R, type FaceSpec, type MouthStyle } from "./face.ts";
+import { deformHead, EYE_GAP_SCALE, faceGeometry, faceMaterial, faceTextures, HEAD_R, SKULL_W, type FaceSpec, type MouthStyle } from "./face.ts";
 import {
   buildEarrings,
   buildGlasses,
@@ -175,7 +175,7 @@ export function createPrincess(preset: PrincessPreset, initial?: SceneLooks): Pr
   for (const side of [-1, 1]) {
     const ear = mesh(new SphereGeometry(0.03, 14, 10), earMat, "ear");
     ear.scale.set(0.42, 1, 0.78);
-    ear.position.set(side * 0.19, -0.03, -0.01);
+    ear.position.set(side * 0.168, -0.03, -0.01);
     head.add(ear);
   }
 
@@ -205,6 +205,10 @@ export function createPrincess(preset: PrincessPreset, initial?: SceneLooks): Pr
   const headwearSlot = new Group();
   const earSlot = new Group();
   head.add(hairSlot, glassesSlot, headwearSlot, earSlot);
+  // 頭收窄了，髮型、頭飾、耳飾（都是照圓頭做的）也跟著橫向收一點；頭髮保留一點蓬度，所以收得比頭少。
+  hairSlot.scale.x = 0.93;
+  headwearSlot.scale.x = 0.93;
+  earSlot.scale.x = SKULL_W;
 
   // ---- 手臂 ----
   // 人偶的關節接縫：比膚色略深的一圈細線（手肘、手腕、膝蓋），像可動人偶關節的分模線
@@ -304,7 +308,7 @@ export function createPrincess(preset: PrincessPreset, initial?: SceneLooks): Pr
     }
     if (changed("glasses", l.glasses)) {
       clearGroup(glassesSlot);
-      if (l.glasses) fill(glassesSlot, buildGlasses(l.glasses, preset.eyeGap));
+      if (l.glasses) fill(glassesSlot, buildGlasses(l.glasses, preset.eyeGap * EYE_GAP_SCALE, HEAD_R * SKULL_W));
     }
     if (changed("headwear", l.headwear)) fill(headwearSlot, l.headwear ? buildHeadwear(l.headwear) : buildTiara(preset.accent));
     if (changed("earring", l.earring)) {
