@@ -7,6 +7,9 @@ export interface ZhuyinSymbol {
   symbol: string;
   type: "聲母" | "韻母";
   level: "初階" | "中階";
+  word?: string; // 例字，例如 包子
+  reading?: string; // 例字的注音讀法（含聲調），例如 ㄅㄠ ㄗ˙
+  emoji?: string; // 例字的圖
 }
 
 export interface Question {

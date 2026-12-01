@@ -2,6 +2,27 @@ import "./style.css";
 import zhuyinData from "../content/zhuyin.json";
 import syllableData from "../content/syllables.json";
 import { applyCoinDelta } from "./economy/coins.ts";
+import { RULES } from "./economy/rules.ts";
+import {
+  addExp,
+  care,
+  decay,
+  FAIL_TEXT,
+  isSad,
+  levelOf,
+  newPet,
+  parseBook,
+  pat,
+  serializeBook,
+  STAGE_NAMES,
+  stageOf,
+  type Action,
+  type PetBook,
+} from "./care/care.ts";
+import { adoptStarter, ownedPets, starterPets } from "./care/adopt.ts";
+import { petEmoji, renderPetView } from "./care/view.ts";
+import type { PetAct } from "./room/petact.ts";
+import { browserSpeaker, parseVoice, type Voice } from "./audio.ts";
 import { buildSyllable, validInitials, type FinalRule } from "./learning/syllables.ts";
 import {
   gradeAnswer,
@@ -35,10 +56,12 @@ const NEXT_DELAY_MS = 1300;
 const CONNECT_DELAY_MS = 1000;
 const COIN_KEY = "zhuyin.coins";
 const WARDROBE_KEY = "zhuyin.wardrobe";
+const PETS_KEY = "zhuyin.pets";
+const PET_TICK_MS = 30_000; // 寵物的飽足、心情等數值，每 30 秒重新算一次
 const CATALOG = buildCatalog(shopData as unknown as RawShop);
 const LEVELS: Level[] = ["初階", "中階", "高階"];
 
-type View = "learn" | "trace" | "quiz" | "shop";
+type View = "learn" | "trace" | "quiz" | "pet" | "shop";
 type LearnMode = "symbols" | "spell";
 type QuizMode = "listen" | "connect" | "trace"; // 測驗的三種玩法：聽一聽、連一連、描一描
 
@@ -74,6 +97,9 @@ interface State {
   coins: number;
   wardrobe: Wardrobe;
   shop: ShopViewState;
+  petBook: PetBook; // 每隻寵物（商店商品編號）的數值與經驗
+  petMsg: string; // 寵物說的話（照顧動作的結果）
+  sessionPaid: boolean; // 這一局的完成獎勵（寵物經驗）發過了嗎
 }
 
 // ---------- 金幣儲存 ----------
@@ -111,15 +137,58 @@ function saveWardrobe(w: Wardrobe): void {
   }
 }
 
+// ---------- 寵物儲存 ----------
+function loadBook(w: Wardrobe): PetBook {
+  const ids = ownedPets(w, CATALOG).map((i) => i.id);
+  const now = Date.now();
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(PETS_KEY);
+  } catch {
+    // 讀不到就當作新的
+  }
+  const book = parseBook(raw, ids, now);
+  for (const id of ids) book[id] = decay(book[id], now); // 離開的這段時間，數值慢慢下降（有下限）
+  return book;
+}
+
+function saveBook(book: PetBook): void {
+  try {
+    localStorage.setItem(PETS_KEY, serializeBook(book));
+  } catch {
+    // 無法儲存就算了
+  }
+}
+
 // ---------- 讀音 ----------
-// 目前用瀏覽器內建語音；之後會換成預錄音檔（見 docs/GDD.md 第 6 節）。
-function speak(text: string): void {
-  if (!("speechSynthesis" in window)) return;
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = "zh-TW";
-  u.rate = 0.7;
-  window.speechSynthesis.speak(u);
+// 單一注音符號：教育部《國字標準字體筆順學習網》真人錄音（男聲／女聲可切換）；連不上就退回瀏覽器語音。
+// 整體認讀音節（ㄅㄚ）沒有錄音，用瀏覽器語音。見 src/audio.ts。
+const VOICE_KEY = "zhuyin.voice";
+function loadVoice(): Voice {
+  try {
+    return parseVoice(localStorage.getItem(VOICE_KEY));
+  } catch {
+    return "F";
+  }
+}
+let voice: Voice = loadVoice();
+// 真人錄音播得出來嗎：null = 還沒試過；false = 連不上或被擋住（例如離線、或網頁不准載入別的網站的聲音），改用瀏覽器語音
+let recordings: boolean | null = null;
+const speak = browserSpeaker(
+  () => voice,
+  (ok) => {
+    const changed = recordings !== ok;
+    recordings = ok;
+    if (changed && state.view === "learn" && state.learnMode === "symbols") render();
+  },
+);
+function toggleVoice(): void {
+  voice = voice === "F" ? "M" : "F";
+  try {
+    localStorage.setItem(VOICE_KEY, voice);
+  } catch {
+    // 無法儲存就算了
+  }
 }
 
 // ---------- 狀態 ----------
@@ -141,7 +210,11 @@ const state: State = {
   coins: loadCoins(),
   wardrobe: loadWardrobe(),
   shop: { category: "hair", selectedId: null, preview: false },
+  petBook: {},
+  petMsg: "",
+  sessionPaid: false,
 };
+state.petBook = loadBook(state.wardrobe);
 
 let roomApi: RoomApi | null = null;
 let thumbs: Thumbs | null | undefined; // undefined = 還沒建立；null = 這個裝置拍不出縮圖
@@ -153,6 +226,7 @@ function startMode(mode: QuizMode): void {
   window.clearTimeout(nextTimer);
   state.mode = mode;
   state.locked = false;
+  state.sessionPaid = false;
   const pool = poolFor(ALL, state.level);
   if (mode === "listen") {
     state.questions = makeSession(pool, SESSION_LENGTH, "listen", Math.random, ALL);
@@ -256,6 +330,7 @@ function render(): void {
         { value: "learn", label: "認識注音、拼音" },
         { value: "trace", label: "描注音" },
         { value: "quiz", label: "測驗" },
+        { value: "pet", label: "寵物" },
         { value: "shop", label: "商店" },
       ],
       state.view,
@@ -264,6 +339,7 @@ function render(): void {
         window.clearTimeout(nextTimer);
         state.locked = false;
         state.shop.preview = false; // 離開商店時，試穿的東西會脫掉
+        state.petMsg = "";
         render();
         applyLooks();
       },
@@ -283,6 +359,19 @@ function render(): void {
         },
       ),
     );
+  }
+  if (state.view === "learn" && state.learnMode === "symbols") {
+    const label = recordings === false ? "🔈 電腦語音" : voice === "F" ? "🔈 女聲" : "🔈 男聲";
+    const voiceBtn = el("button", "ghost-btn voice-btn", label);
+    if (recordings === false) voiceBtn.title = "連不上真人錄音，暫時用電腦語音";
+    voiceBtn.type = "button";
+    voiceBtn.setAttribute("aria-label", "切換發音的聲音（男聲、女聲）");
+    voiceBtn.addEventListener("click", () => {
+      toggleVoice();
+      render();
+      speak(ALL[state.picked].symbol);
+    });
+    tabs.append(voiceBtn);
   }
   if (state.view === "quiz") {
     tabs.append(
@@ -312,12 +401,20 @@ function render(): void {
     renderShopView();
     return;
   }
+  if (state.view === "pet") {
+    renderPetTab();
+    return;
+  }
 
   if (state.mode === null) {
     renderMenu();
     return;
   }
   if (finished()) {
+    if (!state.sessionPaid) {
+      state.sessionPaid = true; // 完成一局，寵物得到經驗（只發一次）
+      awardPetExp(RULES.pet.expPerSession);
+    }
     renderSummary();
     return;
   }
@@ -391,7 +488,10 @@ function onAnswer(q: Question, chosen: string, choices: HTMLElement, feedback: H
   const result = gradeAnswer(q, chosen);
   state.coins = applyCoinDelta(state.coins, result.coinDelta);
   saveCoins(state.coins);
-  if (result.correct) state.correct += 1;
+  if (result.correct) {
+    state.correct += 1;
+    awardPetExp(RULES.pet.expPerCorrect);
+  }
   renderCoins();
   showDelta(result.coinDelta);
 
@@ -420,6 +520,179 @@ function onAnswer(q: Question, chosen: string, choices: HTMLElement, feedback: H
   }, NEXT_DELAY_MS);
 }
 
+// ---------- 寵物 ----------
+const ACT_OF: Record<Action, PetAct> = { feed: "eat", play: "play", bath: "bath", sleep: "sleep" };
+const DONE_TEXT: Record<Action, string> = {
+  feed: "好好吃！謝謝你",
+  play: "好好玩！再玩一次",
+  bath: "香噴噴，好舒服",
+  sleep: "呼～睡飽了，有精神",
+};
+
+function activePetItem(): Item | null {
+  const id = state.wardrobe.worn.pet;
+  const item = id ? CATALOG.byId.get(id) : undefined;
+  return item && item.category === "pet" ? item : null;
+}
+
+// 新買的寵物還沒有數值，補一份新的
+function ensureBook(): void {
+  const now = Date.now();
+  let added = false;
+  for (const item of ownedPets(state.wardrobe, CATALOG)) {
+    if (!state.petBook[item.id]) {
+      state.petBook[item.id] = newPet(now);
+      added = true;
+    }
+  }
+  if (added) saveBook(state.petBook);
+}
+
+// 把寵物的成長階段與心情送到 3D 房間；商店試穿中的寵物（還沒買）用成年大小
+function syncPetScene(preview: Item | null = null): void {
+  if (!roomApi) return;
+  const shown = preview && preview.category === "pet" ? preview : activePetItem();
+  const p = shown ? state.petBook[shown.id] : undefined;
+  roomApi.setPetCondition(
+    p ? { stage: stageOf(levelOf(p.exp)), sad: isSad(p.stats) } : { stage: "adult", sad: false },
+  );
+}
+
+let toastTimer: number | undefined;
+function showToast(text: string): void {
+  const host = document.querySelector(".stage") as HTMLElement | null;
+  if (!host) return;
+  let t = host.querySelector(".toast") as HTMLElement | null;
+  if (!t) {
+    t = el("div", "toast");
+    t.setAttribute("role", "status");
+    host.append(t);
+  }
+  t.textContent = text;
+  void t.offsetWidth;
+  t.classList.add("show");
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => t?.classList.remove("show"), 2400);
+}
+
+// 答對、描好、完成一局：陪在身邊的寵物得到經驗；升級、長大會有慶祝
+function awardPetExp(amount: number): void {
+  const item = activePetItem();
+  if (!item) return;
+  ensureBook();
+  const r = addExp(state.petBook[item.id], amount);
+  state.petBook[item.id] = r.pet;
+  saveBook(state.petBook);
+  if (r.stageUp) {
+    const stage = stageOf(levelOf(r.pet.exp));
+    showToast(`${petEmoji(item)} ${item.name} 長大了，變成${STAGE_NAMES[stage]}！`);
+    syncPetScene();
+    roomApi?.petAct("grow");
+  } else if (r.leveledUp) {
+    showToast(`${petEmoji(item)} ${item.name} 升到 Lv.${levelOf(r.pet.exp)}！`);
+    roomApi?.petAct("cheer");
+  }
+}
+
+// 隔一段時間，數值會慢慢下降
+function tickPets(): void {
+  const now = Date.now();
+  let changed = false;
+  for (const id of Object.keys(state.petBook)) {
+    const next = decay(state.petBook[id], now);
+    if (next !== state.petBook[id]) {
+      state.petBook[id] = next;
+      changed = true;
+    }
+  }
+  if (!changed) return;
+  saveBook(state.petBook);
+  syncPetScene(previewItem());
+  if (state.view === "pet") render();
+}
+
+let petMsgTimer: number | undefined;
+function setPetMsg(text: string): void {
+  state.petMsg = text;
+  window.clearTimeout(petMsgTimer);
+  petMsgTimer = window.setTimeout(() => {
+    state.petMsg = "";
+    if (state.view === "pet") render();
+  }, 5000);
+}
+
+function petAction(action: Action): void {
+  const item = activePetItem();
+  if (!item) return;
+  ensureBook();
+  const cur = decay(state.petBook[item.id], Date.now());
+  const r = care(action, cur, state.coins);
+  if (!r.ok) {
+    state.petBook[item.id] = cur;
+    setPetMsg(FAIL_TEXT[r.reason]);
+    render();
+    return;
+  }
+  state.petBook[item.id] = r.pet;
+  saveBook(state.petBook);
+  if (r.spent > 0) {
+    state.coins = applyCoinDelta(state.coins, -r.spent);
+    saveCoins(state.coins);
+    renderCoins();
+    showDelta(-r.spent);
+  }
+  roomApi?.petAct(ACT_OF[action]);
+  syncPetScene();
+  setPetMsg(DONE_TEXT[action]);
+  render();
+}
+
+// 在 3D 房間裡摸摸寵物
+function petPat(): void {
+  const item = activePetItem();
+  if (!item || state.view !== "pet") return;
+  ensureBook();
+  state.petBook[item.id] = pat(decay(state.petBook[item.id], Date.now()));
+  saveBook(state.petBook);
+  roomApi?.petAct("pat");
+  syncPetScene();
+  setPetMsg("嘻嘻，好癢");
+  render();
+}
+
+function renderPetTab(): void {
+  ensureBook();
+  const pets = ownedPets(state.wardrobe, CATALOG);
+  const active = activePetItem();
+  renderPetView(quizRoot, {
+    pets,
+    active,
+    starters: starterPets(CATALOG),
+    stateOf: (id) => state.petBook[id],
+    thumb: (item) => getThumbs()?.get(item, roomApi?.princessIndex() ?? 0) ?? null,
+    message: state.petMsg,
+    onAdopt(item) {
+      const w = adoptStarter(state.wardrobe, CATALOG, item.id);
+      if (!w) return;
+      state.wardrobe = w;
+      saveWardrobe(w);
+      ensureBook();
+      setPetMsg(`${item.name}來到你家了，請多多照顧牠`);
+      render();
+      applyLooks();
+      roomApi?.petAct("cheer");
+    },
+    onPick(item) {
+      state.wardrobe = wear(state.wardrobe, item);
+      saveWardrobe(state.wardrobe);
+      state.petMsg = "";
+      render();
+      applyLooks();
+    },
+    onAct: petAction,
+  });
+}
+
 // ---------- 商店 ----------
 function previewItem(): Item | null {
   if (state.view !== "shop" || !state.shop.preview || !state.shop.selectedId) return null;
@@ -428,9 +701,13 @@ function previewItem(): Item | null {
 
 // 把目前穿的（加上試穿中的）送到 3D 房間
 function applyLooks(): void {
+  ensureBook();
   const item = previewItem();
+  syncPetScene(item); // 先設好寵物的大小，再換裝，新出現的寵物才不會從別的大小縮放過來
   roomApi?.setLooks(resolveLooks(state.wardrobe, CATALOG, item));
-  roomApi?.setFocus(item ? focusFor(item) : null);
+  const petHere = state.view === "pet" && activePetItem() !== null;
+  roomApi?.setFocus(item ? focusFor(item) : state.view === "pet" ? (petHere ? "pet" : "room") : null);
+  roomApi?.onPetTap(state.view === "pet" ? petPat : null);
 }
 
 // 試穿時鏡頭對準的部位：髮型、眼鏡、頭飾耳環拉到頭，上衣項鍊到上半身，褲裙戒指到下半身，鞋子到腳。
@@ -512,6 +789,18 @@ function renderSymbols(): void {
   const row = el("div", "syllable-row");
   row.append(big, hear);
 
+  // 例字：圖、字詞、注音讀法（這個符號標成粉紅色），照「注音寵物島」的表；放在大符號與「聽聽看」中間
+  const example = el("div", "example");
+  if (cur.word && cur.reading && cur.emoji) {
+    const reading = el("span", "example-reading");
+    for (const ch of cur.reading) {
+      if (ch === cur.symbol) reading.append(el("b", "", ch));
+      else reading.append(document.createTextNode(ch));
+    }
+    example.append(el("span", "example-emoji", cur.emoji), el("span", "example-word", cur.word), reading);
+  }
+  row.insertBefore(example, hear);
+
   const group = (type: ZhuyinSymbol["type"], className: string): HTMLElement => {
     const wrap = el("div", `chips ${className}`);
     ALL.forEach((s, i) => {
@@ -558,7 +847,10 @@ function renderTrace(): void {
       else if (e.type === "demo-end") say("換你描描看，從 1 開始");
       else if (e.type === "reset") say(`從 1 開始，一筆一筆描`);
       else if (e.type === "stroke") {
-        if (e.done) say("全部描好了，好棒！", "good");
+        if (e.done) {
+          say("全部描好了，好棒！", "good");
+          awardPetExp(RULES.pet.expPerCorrect); // 自己練習描好一個字，寵物也有經驗
+        }
         else say(`第 ${e.index + 1} 筆好棒！接著描第 ${e.index + 2} 筆`, "good");
       } else if (e.type === "miss") {
         say(e.reason === "direction" ? `從第 ${e.index + 1} 筆的圓點開始描喔` : "照著粉紅虛線，再描一次", "bad");
@@ -618,6 +910,7 @@ function renderDrill(): void {
       renderCoins();
       showDelta(r.coinDelta);
       d.passed += 1;
+      awardPetExp(RULES.pet.expPerCorrect);
       d.index += 1; // 先記下來；畫面等一下才換，小朋友可以看到自己描好的字
       state.locked = true;
       say(r.coinDelta > 0 ? `描好了！金幣 +${r.coinDelta}` : "描好了！", "good");
@@ -752,6 +1045,7 @@ function renderConnect(): void {
         state.coins = applyCoinDelta(state.coins, delta);
         saveCoins(state.coins);
         c.firstTry += 1;
+        awardPetExp(RULES.pet.expPerCorrect);
         renderCoins();
         showDelta(delta);
       }
@@ -957,6 +1251,11 @@ if (roomApi) {
   buildRoomControls(stage, roomApi, () => {
     if (state.view === "shop") render(); // 換公主後，商店縮圖要換成她穿的樣子
   });
+  applyLooks(); // 寵物的大小、心情
+  window.setInterval(tickPets, PET_TICK_MS);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) tickPets();
+  });
   // 測試用：網址加上 ?debug 才會把房間狀態開放給 window
   if (new URLSearchParams(location.search).has("debug")) {
     const w = window as unknown as { __room: unknown; __game: unknown };
@@ -966,6 +1265,9 @@ if (roomApi) {
       coins: () => state.coins,
       catalog: CATALOG,
       answer: () => state.questions[state.index]?.answer ?? null, // 聽一聽：目前這題的答案
+      pets: () => state.petBook,
+      awardExp: awardPetExp,
+      tick: tickPets,
     };
   }
 }

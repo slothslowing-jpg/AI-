@@ -1,5 +1,6 @@
 import {
   Box3,
+  CanvasTexture,
   DirectionalLight,
   Group,
   MeshStandardMaterial,
@@ -7,6 +8,9 @@ import {
   OrthographicCamera,
   Raycaster,
   Scene,
+  Sprite,
+  SpriteMaterial,
+  SRGBColorSpace,
   Vector2,
   Vector3,
   WebGLRenderer,
@@ -19,7 +23,8 @@ import { disposeTree } from "./kit.ts";
 import { setupLighting, setupRenderer } from "./lighting.ts";
 import { createGarden } from "./garden.ts";
 import { createKitchen } from "./kitchen.ts";
-import { PetWanderer } from "./pet.ts";
+import { PetWanderer, type PetPose } from "./pet.ts";
+import { ACT_EMOTES, ACT_SECONDS, actPose, NEUTRAL, STAGE_SCALE, type PetAct, type PetStage } from "./petact.ts";
 import { HOUSE, LIVING, OBSTACLES, TREE, ZONE_ANCHORS, zoneAt, type Action, type Furniture, type Pose, type SeatId, type ZoneId } from "./plan.ts";
 import { createPrincess, PRESETS, type FocusPart, type Princess } from "./princess.ts";
 import { applyFloor, applyWallpaper, createRoom, disposeObject } from "./room.ts";
@@ -35,7 +40,14 @@ export interface RoomApi {
   // 鏡頭：close 跟著公主拉近，room 看見整個房間；試穿時可以再對準某個身體部位（null 取消）。
   setZoom(mode: "close" | "room"): void;
   zoomMode(): "close" | "room";
-  setFocus(part: FocusPart | "room" | null): void;
+  setFocus(part: FocusPart | "room" | "pet" | null): void; // "pet" = 鏡頭跟著寵物
+  // 寵物：做一個小動作（吃、玩、洗澡、睡、開心…），頭上飄出小圖
+  petAct(act: PetAct): void;
+  // 寵物的成長階段（決定大小）與心情（難過時垂頭、冒淚滴）
+  setPetCondition(c: { stage: PetStage; sad: boolean }): void;
+  // 點到寵物時要做的事（null = 不處理，點擊照常當作點地板）
+  onPetTap(handler: (() => void) | null): void;
+  petInfo(): { x: number; z: number; scale: number; act: PetAct | null; emotes: number } | null;
   // 「去某個區域」：鏡頭先拉到該區，公主在區裡面時維持；她走出去、或切換近／全，就回到跟著公主。
   showZone(id: ZoneId | null): void;
   // 目前場景裡有什麼（測試與除錯用）
@@ -162,7 +174,71 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
   const furnitureGroup = new Group();
   scene.add(furnitureGroup);
   const placed = new Map<FurnitureSlot, { sig: string; obj: Group }>();
-  let pet: { sig: string; obj: Group; walker: PetWanderer } | null = null;
+  let pet: { sig: string; obj: Group; walker: PetWanderer; last: PetPose | null } | null = null;
+  let petStage: PetStage = "adult";
+  let petSad = false;
+  let petScale = STAGE_SCALE.adult;
+  let petAnim: { act: PetAct; t: number } | null = null;
+  let petTap: (() => void) | null = null;
+  let sadTimer = 2;
+  // 頭上飄出來的小圖（表情符號畫在小畫布上，貼在一張永遠朝向鏡頭的小板子上）
+  interface Emote { sprite: Sprite; t: number; life: number; y0: number }
+  const emotes: Emote[] = [];
+  const pendingEmotes: { ch: string; wait: number }[] = [];
+  const emoteTex = new Map<string, CanvasTexture>();
+  function emoteTexture(ch: string): CanvasTexture {
+    let tex = emoteTex.get(ch);
+    if (!tex) {
+      const c = document.createElement("canvas");
+      c.width = 128;
+      c.height = 128;
+      const g = c.getContext("2d");
+      if (g) {
+        g.font = "92px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText(ch, 64, 70);
+      }
+      tex = new CanvasTexture(c);
+      tex.colorSpace = SRGBColorSpace;
+      emoteTex.set(ch, tex);
+    }
+    return tex;
+  }
+  function spawnEmote(ch: string): void {
+    if (!pet?.last) return;
+    const mat = new SpriteMaterial({ map: emoteTexture(ch), transparent: true, depthTest: false, depthWrite: false });
+    const sprite = new Sprite(mat);
+    sprite.renderOrder = 20;
+    const y0 = 0.62 * petScale + 0.18;
+    sprite.position.set(pet.last.x + (Math.random() - 0.5) * 0.22, y0, pet.last.z + (Math.random() - 0.5) * 0.1);
+    sprite.scale.setScalar(0.01);
+    scene.add(sprite);
+    emotes.push({ sprite, t: 0, life: 1.5, y0 });
+  }
+  function updateEmotes(dt: number): void {
+    for (let i = pendingEmotes.length - 1; i >= 0; i--) {
+      pendingEmotes[i].wait -= dt;
+      if (pendingEmotes[i].wait <= 0) {
+        spawnEmote(pendingEmotes[i].ch);
+        pendingEmotes.splice(i, 1);
+      }
+    }
+    for (let i = emotes.length - 1; i >= 0; i--) {
+      const e = emotes[i];
+      e.t += dt;
+      const u = e.t / e.life;
+      if (u >= 1) {
+        scene.remove(e.sprite);
+        e.sprite.material.dispose();
+        emotes.splice(i, 1);
+        continue;
+      }
+      e.sprite.position.y = e.y0 + 0.5 * u;
+      e.sprite.material.opacity = u < 0.15 ? u / 0.15 : u > 0.7 ? (1 - u) / 0.3 : 1;
+      e.sprite.scale.setScalar(0.36 * (0.55 + 0.45 * Math.min(1, u * 4)));
+    }
+  }
   let wallSig = "";
   let floorSig = "";
 
@@ -209,7 +285,9 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
       if (looks.pet) {
         const obj = buildPet(looks.pet);
         scene.add(obj);
-        pet = { sig: psig, obj, walker: new PetWanderer() };
+        pet = { sig: psig, obj, walker: new PetWanderer(), last: null };
+        petScale = STAGE_SCALE[petStage]; // 換一隻寵物，直接是該有的大小
+        petAnim = null;
       }
     }
   }
@@ -245,12 +323,13 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
   const cur: Frame = { cx: 0, cy: 0, halfH: 1 };
   let aspect = 1;
   let zoom: "close" | "room" = "close";
-  let focus: FocusPart | "room" | null = null;
+  let focus: FocusPart | "room" | "pet" | null = null;
   let zoneView: { id: ZoneId; entered: boolean } | null = null;
   let snap = true;
 
   // 各種構圖的半高（世界單位）。公主約 2.1 高。
   const CLOSE_HALF = 1.55;
+  const PET_VIEW_HALF = 0.8; // 看寵物：畫面約 2 個單位高，寵物夠大又看得到身邊
   const FOCUS_HALF: Record<FocusPart, number> = { all: 1.5, head: 0.62, upper: 0.85, lower: 0.95, feet: 0.55 };
 
   function resize(): void {
@@ -295,6 +374,18 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
   };
   function targetFrame(): Frame {
     if ((zoom === "room" && !focus) || focus === "room") return roomFrame;
+    if (focus === "pet") {
+      if (!pet?.last) return roomFrame;
+      viewPoint.set(pet.last.x, 0.3, pet.last.z).applyMatrix4(camera.matrixWorldInverse);
+      const half = PET_VIEW_HALF;
+      const fit = (c: number, h: number, lo: number, hi: number): number =>
+        h * 2 >= hi - lo ? (lo + hi) / 2 : Math.min(Math.max(c, lo + h), hi - h);
+      return {
+        cx: fit(viewPoint.x, half * aspect, roomBox.minX - 0.4, roomBox.maxX + 0.4),
+        cy: fit(viewPoint.y, half, roomBox.minY - 0.4, roomBox.maxY + 0.4),
+        halfH: half,
+      };
+    }
     if (zoneView && !focus) {
       const a = ZONE_VIEW_AT[zoneView.id];
       viewPoint.set(a.x, 0.9, a.z).applyMatrix4(camera.matrixWorldInverse);
@@ -351,6 +442,10 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
     ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -(((ev.clientY - r.top) / r.height) * 2 - 1));
     ray.setFromCamera(ndc, camera);
     const hits = ray.intersectObjects(tappable, true);
+    if (petTap && pet && ray.intersectObject(pet.obj, true).length > 0) {
+      petTap();
+      return;
+    }
     if (hits.length === 0) return;
     if (zoneView && !zoneView.entered) zoneView = null; // 半路改去別處，鏡頭回到跟著公主
     let o: Object3D | null = hits[0].object;
@@ -394,10 +489,28 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
     }
     updateCamera(dt);
     if (pet) {
-      const p = pet.walker.update(dt);
-      pet.obj.position.set(p.x, p.hop, p.z);
-      pet.obj.rotation.y = p.yaw;
+      // 做動作的時候，寵物停在原地；動作結束才繼續逛
+      const p = petAnim && pet.last ? pet.last : pet.walker.update(dt);
+      pet.last = p;
+      let ap = NEUTRAL;
+      if (petAnim) {
+        petAnim.t += dt;
+        ap = actPose(petAnim.act, petAnim.t);
+        if (petAnim.t >= ACT_SECONDS[petAnim.act]) petAnim = null;
+      } else if (petSad) {
+        sadTimer -= dt;
+        if (sadTimer <= 0) {
+          spawnEmote("💧");
+          sadTimer = 4.5;
+        }
+      }
+      petScale += (STAGE_SCALE[petStage] - petScale) * (1 - Math.exp(-dt * 4));
+      const droop = petSad && !petAnim ? 0.16 : 0;
+      pet.obj.position.set(p.x, (petAnim ? 0 : p.hop) + ap.dy, p.z);
+      pet.obj.rotation.set(ap.pitch + droop, p.yaw + ap.spin, ap.roll, "YXZ");
+      pet.obj.scale.set(petScale * ap.sx, petScale * ap.sy * (petSad && !petAnim ? 0.95 : 1), petScale * ap.sz);
     }
+    updateEmotes(dt);
     renderer.render(scene, camera);
   }
   raf = requestAnimationFrame(frame);
@@ -426,6 +539,22 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
       focus = part;
       if (part) zoneView = null;
     },
+    petAct(act): void {
+      if (!pet) return;
+      petAnim = { act, t: 0 };
+      pendingEmotes.length = 0;
+      ACT_EMOTES[act].forEach((ch, i) => pendingEmotes.push({ ch, wait: 0.1 + i * 0.55 }));
+    },
+    setPetCondition(c): void {
+      petStage = c.stage;
+      petSad = c.sad;
+      if (!c.sad) sadTimer = 2;
+    },
+    onPetTap(handler): void {
+      petTap = handler;
+    },
+    petInfo: () =>
+      pet ? { x: pet.last?.x ?? 0, z: pet.last?.z ?? 0, scale: petScale, act: petAnim?.act ?? null, emotes: emotes.length + pendingEmotes.length } : null,
     setLooks(next: SceneLooks): void {
       looks = next;
       princess.setLooks(looks);
@@ -453,6 +582,11 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
       disposeTree(contactGroup);
       disposeContactTextures();
       if (pet) disposeTree(pet.obj);
+      for (const e of emotes) {
+        scene.remove(e.sprite);
+        e.sprite.material.dispose();
+      }
+      for (const tex of emoteTex.values()) tex.dispose();
       disposeObject(room.group);
       renderer.dispose();
       canvas.remove();

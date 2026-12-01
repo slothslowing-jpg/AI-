@@ -1,43 +1,302 @@
 {
-  "_schema": "注音符號總表（不分級，全部呈現）。欄位：symbol 符號、type（聲母／韻母）、level（測驗用的暫定階段，見 docs/GDD.md 3.1）。純注音，不放英文拼音字母。整體認讀音節與筆順資料之後再補。",
+  "_schema": "注音符號總表（不分級，全部呈現）。欄位：symbol 符號、type（聲母／韻母）、level（測驗用的暫定階段，見 docs/GDD.md 3.1）。純注音，不放英文拼音字母。例字 word、例字的注音讀法 reading（含聲調符號，輕聲點放在後面，例如 ㄗ˙）、配圖 emoji：照使用者提供的「注音寵物島」表。整體認讀音節與筆順資料之後再補。",
   "_levelRule": "暫定：初階＝聲母，中階＝韻母，高階＝全部符號混合。",
   "symbols": [
-    { "symbol": "ㄅ", "type": "聲母", "level": "初階" },
-    { "symbol": "ㄆ", "type": "聲母", "level": "初階" },
-    { "symbol": "ㄇ", "type": "聲母", "level": "初階" },
-    { "symbol": "ㄈ", "type": "聲母", "level": "初階" },
-    { "symbol": "ㄉ", "type": "聲母", "level": "初階" },
-    { "symbol": "ㄊ", "type": "聲母", "level": "初階" },
-    { "symbol": "ㄋ", "type": "聲母", "level": "初階" },
-    { "symbol": "ㄌ", "type": "聲母", "level": "初階" },
-    { "symbol": "ㄍ", "type": "聲母", "level": "初階" },
-    { "symbol": "ㄎ", "type": "聲母", "level": "初階" },
-    { "symbol": "ㄏ", "type": "聲母", "level": "初階" },
-    { "symbol": "ㄐ", "type": "聲母", "level": "初階" },
-    { "symbol": "ㄑ", "type": "聲母", "level": "初階" },
-    { "symbol": "ㄒ", "type": "聲母", "level": "初階" },
-    { "symbol": "ㄓ", "type": "聲母", "level": "初階" },
-    { "symbol": "ㄔ", "type": "聲母", "level": "初階" },
-    { "symbol": "ㄕ", "type": "聲母", "level": "初階" },
-    { "symbol": "ㄖ", "type": "聲母", "level": "初階" },
-    { "symbol": "ㄗ", "type": "聲母", "level": "初階" },
-    { "symbol": "ㄘ", "type": "聲母", "level": "初階" },
-    { "symbol": "ㄙ", "type": "聲母", "level": "初階" },
-    { "symbol": "ㄧ", "type": "韻母", "level": "中階" },
-    { "symbol": "ㄨ", "type": "韻母", "level": "中階" },
-    { "symbol": "ㄩ", "type": "韻母", "level": "中階" },
-    { "symbol": "ㄚ", "type": "韻母", "level": "中階" },
-    { "symbol": "ㄛ", "type": "韻母", "level": "中階" },
-    { "symbol": "ㄜ", "type": "韻母", "level": "中階" },
-    { "symbol": "ㄝ", "type": "韻母", "level": "中階" },
-    { "symbol": "ㄞ", "type": "韻母", "level": "中階" },
-    { "symbol": "ㄟ", "type": "韻母", "level": "中階" },
-    { "symbol": "ㄠ", "type": "韻母", "level": "中階" },
-    { "symbol": "ㄡ", "type": "韻母", "level": "中階" },
-    { "symbol": "ㄢ", "type": "韻母", "level": "中階" },
-    { "symbol": "ㄣ", "type": "韻母", "level": "中階" },
-    { "symbol": "ㄤ", "type": "韻母", "level": "中階" },
-    { "symbol": "ㄥ", "type": "韻母", "level": "中階" },
-    { "symbol": "ㄦ", "type": "韻母", "level": "中階" }
+    {
+      "symbol": "ㄅ",
+      "type": "聲母",
+      "level": "初階",
+      "word": "包子",
+      "reading": "ㄅㄠ ㄗ˙",
+      "emoji": "🥟"
+    },
+    {
+      "symbol": "ㄆ",
+      "type": "聲母",
+      "level": "初階",
+      "word": "葡萄",
+      "reading": "ㄆㄨˊ ㄊㄠˊ",
+      "emoji": "🍇"
+    },
+    {
+      "symbol": "ㄇ",
+      "type": "聲母",
+      "level": "初階",
+      "word": "貓咪",
+      "reading": "ㄇㄠ ㄇㄧ",
+      "emoji": "🐱"
+    },
+    {
+      "symbol": "ㄈ",
+      "type": "聲母",
+      "level": "初階",
+      "word": "飛機",
+      "reading": "ㄈㄟ ㄐㄧ",
+      "emoji": "✈️"
+    },
+    {
+      "symbol": "ㄉ",
+      "type": "聲母",
+      "level": "初階",
+      "word": "蛋糕",
+      "reading": "ㄉㄢˋ ㄍㄠ",
+      "emoji": "🍰"
+    },
+    {
+      "symbol": "ㄊ",
+      "type": "聲母",
+      "level": "初階",
+      "word": "兔子",
+      "reading": "ㄊㄨˋ ㄗ˙",
+      "emoji": "🐰"
+    },
+    {
+      "symbol": "ㄋ",
+      "type": "聲母",
+      "level": "初階",
+      "word": "牛奶",
+      "reading": "ㄋㄧㄡˊ ㄋㄞˇ",
+      "emoji": "🥛"
+    },
+    {
+      "symbol": "ㄌ",
+      "type": "聲母",
+      "level": "初階",
+      "word": "老虎",
+      "reading": "ㄌㄠˇ ㄏㄨˇ",
+      "emoji": "🐯"
+    },
+    {
+      "symbol": "ㄍ",
+      "type": "聲母",
+      "level": "初階",
+      "word": "狗",
+      "reading": "ㄍㄡˇ",
+      "emoji": "🐶"
+    },
+    {
+      "symbol": "ㄎ",
+      "type": "聲母",
+      "level": "初階",
+      "word": "恐龍",
+      "reading": "ㄎㄨㄥˇ ㄌㄨㄥˊ",
+      "emoji": "🦖"
+    },
+    {
+      "symbol": "ㄏ",
+      "type": "聲母",
+      "level": "初階",
+      "word": "花",
+      "reading": "ㄏㄨㄚ",
+      "emoji": "🌸"
+    },
+    {
+      "symbol": "ㄐ",
+      "type": "聲母",
+      "level": "初階",
+      "word": "雞",
+      "reading": "ㄐㄧ",
+      "emoji": "🐔"
+    },
+    {
+      "symbol": "ㄑ",
+      "type": "聲母",
+      "level": "初階",
+      "word": "企鵝",
+      "reading": "ㄑㄧˋ ㄜˊ",
+      "emoji": "🐧"
+    },
+    {
+      "symbol": "ㄒ",
+      "type": "聲母",
+      "level": "初階",
+      "word": "西瓜",
+      "reading": "ㄒㄧ ㄍㄨㄚ",
+      "emoji": "🍉"
+    },
+    {
+      "symbol": "ㄓ",
+      "type": "聲母",
+      "level": "初階",
+      "word": "豬",
+      "reading": "ㄓㄨ",
+      "emoji": "🐷"
+    },
+    {
+      "symbol": "ㄔ",
+      "type": "聲母",
+      "level": "初階",
+      "word": "車子",
+      "reading": "ㄔㄜ ㄗ˙",
+      "emoji": "🚗"
+    },
+    {
+      "symbol": "ㄕ",
+      "type": "聲母",
+      "level": "初階",
+      "word": "獅子",
+      "reading": "ㄕ ㄗ˙",
+      "emoji": "🦁"
+    },
+    {
+      "symbol": "ㄖ",
+      "type": "聲母",
+      "level": "初階",
+      "word": "肉",
+      "reading": "ㄖㄡˋ",
+      "emoji": "🍖"
+    },
+    {
+      "symbol": "ㄗ",
+      "type": "聲母",
+      "level": "初階",
+      "word": "嘴巴",
+      "reading": "ㄗㄨㄟˇ ㄅㄚ˙",
+      "emoji": "👄"
+    },
+    {
+      "symbol": "ㄘ",
+      "type": "聲母",
+      "level": "初階",
+      "word": "草莓",
+      "reading": "ㄘㄠˇ ㄇㄟˊ",
+      "emoji": "🍓"
+    },
+    {
+      "symbol": "ㄙ",
+      "type": "聲母",
+      "level": "初階",
+      "word": "雨傘",
+      "reading": "ㄩˇ ㄙㄢˇ",
+      "emoji": "☂️"
+    },
+    {
+      "symbol": "ㄧ",
+      "type": "韻母",
+      "level": "中階",
+      "word": "衣服",
+      "reading": "ㄧ ㄈㄨˊ",
+      "emoji": "👕"
+    },
+    {
+      "symbol": "ㄨ",
+      "type": "韻母",
+      "level": "中階",
+      "word": "烏龜",
+      "reading": "ㄨ ㄍㄨㄟ",
+      "emoji": "🐢"
+    },
+    {
+      "symbol": "ㄩ",
+      "type": "韻母",
+      "level": "中階",
+      "word": "魚",
+      "reading": "ㄩˊ",
+      "emoji": "🐟"
+    },
+    {
+      "symbol": "ㄚ",
+      "type": "韻母",
+      "level": "中階",
+      "word": "阿姨",
+      "reading": "ㄚ ㄧˊ",
+      "emoji": "👩"
+    },
+    {
+      "symbol": "ㄛ",
+      "type": "韻母",
+      "level": "中階",
+      "word": "喔喔叫",
+      "reading": "ㄛ ㄛ ㄐㄧㄠˋ",
+      "emoji": "🐓"
+    },
+    {
+      "symbol": "ㄜ",
+      "type": "韻母",
+      "level": "中階",
+      "word": "鵝",
+      "reading": "ㄜˊ",
+      "emoji": "🦢"
+    },
+    {
+      "symbol": "ㄝ",
+      "type": "韻母",
+      "level": "中階",
+      "word": "爺爺",
+      "reading": "ㄧㄝˊ ㄧㄝ˙",
+      "emoji": "👴"
+    },
+    {
+      "symbol": "ㄞ",
+      "type": "韻母",
+      "level": "中階",
+      "word": "愛心",
+      "reading": "ㄞˋ ㄒㄧㄣ",
+      "emoji": "❤️"
+    },
+    {
+      "symbol": "ㄟ",
+      "type": "韻母",
+      "level": "中階",
+      "word": "杯子",
+      "reading": "ㄅㄟ ㄗ˙",
+      "emoji": "🥤"
+    },
+    {
+      "symbol": "ㄠ",
+      "type": "韻母",
+      "level": "中階",
+      "word": "帽子",
+      "reading": "ㄇㄠˋ ㄗ˙",
+      "emoji": "🧢"
+    },
+    {
+      "symbol": "ㄡ",
+      "type": "韻母",
+      "level": "中階",
+      "word": "猴子",
+      "reading": "ㄏㄡˊ ㄗ˙",
+      "emoji": "🐒"
+    },
+    {
+      "symbol": "ㄢ",
+      "type": "韻母",
+      "level": "中階",
+      "word": "山",
+      "reading": "ㄕㄢ",
+      "emoji": "⛰️"
+    },
+    {
+      "symbol": "ㄣ",
+      "type": "韻母",
+      "level": "中階",
+      "word": "門",
+      "reading": "ㄇㄣˊ",
+      "emoji": "🚪"
+    },
+    {
+      "symbol": "ㄤ",
+      "type": "韻母",
+      "level": "中階",
+      "word": "糖果",
+      "reading": "ㄊㄤˊ ㄍㄨㄛˇ",
+      "emoji": "🍬"
+    },
+    {
+      "symbol": "ㄥ",
+      "type": "韻母",
+      "level": "中階",
+      "word": "燈",
+      "reading": "ㄉㄥ",
+      "emoji": "💡"
+    },
+    {
+      "symbol": "ㄦ",
+      "type": "韻母",
+      "level": "中階",
+      "word": "耳朵",
+      "reading": "ㄦˇ ㄉㄨㄛ˙",
+      "emoji": "👂"
+    }
   ]
 }

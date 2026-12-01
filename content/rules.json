@@ -11,5 +11,33 @@
     "itemsPerCategory": 20,
     "priceAdjustmentPerItem": 5
   },
-  "_notes": "金幣餘額下限為 0，任何扣款都不可使餘額為負。數值如有調整只改此檔。"
+  "_notes": "金幣餘額下限為 0，任何扣款都不可使餘額為負。數值如有調整只改此檔。 pet：寵物飼養數值（成長、衰減、各動作的增減），數值照使用者提供的「注音寵物島」；離線衰減不會低於 decayFloor，寵物只會難過，不會消失。",
+  "pet": {
+    "expPerLevel": 50,
+    "stageLevels": [
+      1,
+      4,
+      8
+    ],
+    "expPerCorrect": 2,
+    "expPerSession": 10,
+    "decayEveryMinutes": 2,
+    "decayFloor": 10,
+    "sadBelow": 25,
+    "feedCost": 5,
+    "feedFood": 25,
+    "feedMood": 5,
+    "playMood": 20,
+    "playFood": -5,
+    "playClean": -8,
+    "playEnergy": -12,
+    "playMinEnergy": 15,
+    "playMinFood": 10,
+    "bathClean": 30,
+    "bathMood": 3,
+    "sleepEnergy": 50,
+    "sleepMood": 5,
+    "tapMood": 2,
+    "startStat": 80
+  }
 }
