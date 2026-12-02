@@ -18,7 +18,7 @@ def _duration(path: Path) -> float:
     return float(out.strip())
 
 
-def _segment(i: int, scene: dict, out_dir: Path) -> Path:
+def _segment(i: int, scene: dict, out_dir: Path) -> tuple[Path, dict | None]:
     audio = out_dir / f"seg{i}.mp3"
     asyncio.run(edge_tts.Communicate(scene["line"], TTS_VOICE).save(str(audio)))
     dur = _duration(audio) + 0.3
@@ -29,7 +29,8 @@ def _segment(i: int, scene: dict, out_dir: Path) -> Path:
 
     style = f"FontName={FONT},FontSize=16,Alignment=2,MarginV=260,Outline=3,Bold=1,PrimaryColour=&HFFFFFF&"
     sub = f"subtitles={srt.name}:force_style='{style}'"
-    clip = stock.fetch(scene["keywords"])
+    found = stock.fetch(scene["keywords"])
+    clip, credit = found if found else (None, None)
     out = out_dir / f"seg{i}.mp4"
     if clip:
         inputs = ["-stream_loop", "-1", "-i", str(clip.resolve())]
@@ -42,12 +43,17 @@ def _segment(i: int, scene: dict, out_dir: Path) -> Path:
          "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-pix_fmt", "yuv420p",
          "-c:a", "aac", "-ar", "44100", "-ac", "2", out.name],
         check=True, cwd=out_dir)
-    return out
+    return out, credit
 
 
 def render(script: dict, out_dir: Path) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
-    segs = [_segment(i, s, out_dir) for i, s in enumerate(script["scenes"])]
+    results = [_segment(i, s, out_dir) for i, s in enumerate(script["scenes"])]
+    segs = [r[0] for r in results]
+    credits = {(c["author"], c["url"]) for _, c in results if c}
+    lines = ["影片素材：Pexels（https://www.pexels.com）"]
+    lines += [f"- {a}：{u}" if a else f"- {u}" for a, u in sorted(credits)]
+    (out_dir / "credits.txt").write_text("\n".join(lines), encoding="utf-8")
     (out_dir / "list.txt").write_text("".join(f"file '{s.name}'\n" for s in segs), encoding="utf-8")
     final = out_dir / "final.mp4"
     subprocess.run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", "list.txt",

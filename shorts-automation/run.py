@@ -54,6 +54,9 @@ def publish(video_id: str):
     out_dir = OUTPUT / video_id
     script = json.loads((out_dir / "script.json").read_text(encoding="utf-8"))
     video = out_dir / "final.mp4"
+    credits = out_dir / "credits.txt"  # Pexels 要求署名連結
+    if credits.exists():
+        script["description"] += "\n\n" + credits.read_text(encoding="utf-8")
 
     yt_id = publish_youtube.upload(video, script, privacy=os.getenv("YT_PRIVACY", "private"))
     print("YouTube 影片 ID：", yt_id)
