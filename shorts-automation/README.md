@@ -8,10 +8,15 @@
 → Pexels 直式素材 + 字幕（FFmpeg 合成，找不到素材時用純色背景）
 → **人工審核** → 發布 YouTube Shorts 與 Instagram Reels → 每週看數據調整選題。
 
+## 每週流程（約 3～4 小時）
 ```
-python run.py --make          # 產生下一支（狀態變 review）
-python run.py --publish 1     # 審核通過後發布
+py run.py --make 7           # 一次做 7 支（狀態 review）
+# 逐支看 output\編號\final.mp4，並依 script.json 的 fact_check 查證
+py run.py --approve 1 2 3    # 確認沒問題的標成核准
+py run.py --schedule         # 核准的影片上傳 YouTube 並排好每天 18:00 公開
 ```
+`--schedule` 會同時產生 `output\instagram_plan.txt`：每支影片的檔案位置、Instagram 建議排程時間與文案，照著在 Instagram 排程。
+發布時間可用 `.env` 的 `PUBLISH_HOUR`（台灣時間，預設 18）調整。
 
 ## 設定
 ```

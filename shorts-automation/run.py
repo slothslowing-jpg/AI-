@@ -1,19 +1,21 @@
-"""每天跑一次：取下一個題目 → 腳本（優先讀 scripts/<id>.json）→ 渲染 → 存成「待審核」。
-加 --publish 才會真的發布（建議只對已審核通過的腳本使用）。
-
-用法：
-  python run.py --make            # 產生下一支影片到 output/<id>/（待人工審核）
-  python run.py --publish 3       # 審核通過後，發布 output/3/
+"""遊戲外的每週流程：
+  py run.py --make 7            # 一次做 7 支（狀態 review）
+  py run.py --approve 1 2 3     # 你看過、事實查證過的影片標成「核准」
+  py run.py --schedule          # 核准的影片上傳到 YouTube，並排好每天發布時間，同時產生 Instagram 排程清單
+  py run.py --publish 1         # （舊）立刻上傳單支為私人
 """
 import argparse
 import csv
 import json
 import os
-from pathlib import Path
+from datetime import datetime, timedelta, timezone
 
 from pipeline.config import OUTPUT, ROOT, TOPICS_CSV
 
 SCRIPTS = ROOT / "scripts"
+STATE = OUTPUT / "schedule.json"
+TW = timezone(timedelta(hours=8))  # 台灣沒有日光節約時間
+PUBLISH_HOUR = int(os.getenv("PUBLISH_HOUR", "18"))  # 每天幾點公開（台灣時間）
 
 
 def _rows():
@@ -28,13 +30,13 @@ def _save_rows(rows):
         w.writerows(rows)
 
 
-def make():
+def make_one() -> bool:
     from pipeline import render, scriptgen
     rows = _rows()
     row = next((r for r in rows if r["status"] == "todo"), None)
     if not row:
         print("選題庫沒有 todo 了，請補題目。")
-        return
+        return False
     out_dir = OUTPUT / row["id"]
     out_dir.mkdir(parents=True, exist_ok=True)
     prepared = SCRIPTS / f"{row['id']}.json"
@@ -46,41 +48,98 @@ def make():
     video = render.render(script, out_dir)
     row["status"] = "review"
     _save_rows(rows)
-    print(f"完成：{video}\n請先看 {out_dir/'script.json'} 的 fact_check，再觀看影片，確認無誤才執行 --publish {row['id']}")
+    print(f"完成：{video}\n  請先看 {out_dir / 'script.json'} 的 fact_check，再看影片，確認無誤才 --approve {row['id']}")
+    return True
+
+
+def make(n: int):
+    for _ in range(n):
+        if not make_one():
+            break
+
+
+def approve(ids: list[str]):
+    rows = _rows()
+    for r in rows:
+        if r["id"] in ids:
+            if r["status"] not in ("review", "approved"):
+                print(f"略過 {r['id']}：狀態是 {r['status']}，需先 --make")
+                continue
+            r["status"] = "approved"
+            print(f"已核准 {r['id']}：{r['topic']}")
+    _save_rows(rows)
+
+
+def _caption(script: dict, out_dir) -> str:
+    credits = out_dir / "credits.txt"
+    extra = credits.read_text(encoding="utf-8").strip() if credits.exists() else ""
+    parts = [script["title"], script["description"], " ".join(script["hashtags"]), extra]
+    return "\n\n".join(p for p in parts if p)
+
+
+def _next_slot(state: dict) -> datetime:
+    tomorrow = (datetime.now(TW) + timedelta(days=1)).replace(hour=PUBLISH_HOUR, minute=0, second=0, microsecond=0)
+    if not state:
+        return tomorrow
+    last = max(datetime.fromisoformat(v) for v in state.values())
+    return max(tomorrow, last + timedelta(days=1))
+
+
+def schedule():
+    from pipeline import publish_youtube
+    rows = _rows()
+    todo = [r for r in rows if r["status"] == "approved"]
+    if not todo:
+        print("沒有已核准的影片。先 --make 再 --approve。")
+        return
+    state = json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {}
+    plan_lines = []
+    for r in todo:
+        out_dir = OUTPUT / r["id"]
+        script = json.loads((out_dir / "script.json").read_text(encoding="utf-8"))
+        slot = _next_slot(state)
+        script_yt = dict(script)
+        credits = out_dir / "credits.txt"
+        if credits.exists() and credits.read_text(encoding="utf-8").strip():
+            script_yt["description"] += "\n\n" + credits.read_text(encoding="utf-8")
+        yt_id = publish_youtube.upload(out_dir / "final.mp4", script_yt, publish_at=slot.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        state[r["id"]] = slot.isoformat()
+        r["status"] = "scheduled"
+        _save_rows(rows)
+        STATE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"影片 {r['id']} 已排程 YouTube：{slot:%Y-%m-%d %H:%M}（ID {yt_id}）")
+        plan_lines.append(f"=== 影片 {r['id']}  Instagram 請排在：{slot:%Y-%m-%d %H:%M} ===\n"
+                          f"檔案：{out_dir / 'final.mp4'}\n文案：\n{_caption(script, out_dir)}\n")
+    plan = OUTPUT / "instagram_plan.txt"
+    with open(plan, "a", encoding="utf-8") as f:
+        f.write("\n".join(plan_lines) + "\n")
+    print(f"\nInstagram 排程清單已寫入：{plan}")
 
 
 def publish(video_id: str):
-    from pipeline import publish_instagram, publish_youtube
+    from pipeline import publish_youtube
     out_dir = OUTPUT / video_id
     script = json.loads((out_dir / "script.json").read_text(encoding="utf-8"))
-    video = out_dir / "final.mp4"
-    credits = out_dir / "credits.txt"  # Pexels 要求署名連結
+    credits = out_dir / "credits.txt"
     if credits.exists() and credits.read_text(encoding="utf-8").strip():
         script["description"] += "\n\n" + credits.read_text(encoding="utf-8")
-
-    yt_id = publish_youtube.upload(video, script, privacy=os.getenv("YT_PRIVACY", "private"))
+    yt_id = publish_youtube.upload(out_dir / "final.mp4", script, privacy=os.getenv("YT_PRIVACY", "private"))
     print("YouTube 影片 ID：", yt_id)
-
-    base = os.getenv("PUBLIC_VIDEO_BASE_URL")
-    if base:  # 需先把 final.mp4 上傳到該公開網址
-        caption = f'{script["title"]}\n\n{script["description"]}\n\n' + " ".join(script["hashtags"])
-        ig_id = publish_instagram.publish_reel(f"{base}{video_id}.mp4", caption)
-        print("Instagram Reel ID：", ig_id)
-
-    rows = _rows()
-    for r in rows:
-        if r["id"] == video_id:
-            r["status"] = "published"
-    _save_rows(rows)
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--make", action="store_true")
+    ap.add_argument("--make", nargs="?", const=1, type=int, metavar="N")
+    ap.add_argument("--approve", nargs="+", metavar="ID")
+    ap.add_argument("--schedule", action="store_true")
     ap.add_argument("--publish", metavar="ID")
     a = ap.parse_args()
     if a.make:
-        make()
+        make(a.make)
+    elif a.approve:
+        approve(a.approve)
+    elif a.schedule:
+        schedule()
     elif a.publish:
         publish(a.publish)
     else:

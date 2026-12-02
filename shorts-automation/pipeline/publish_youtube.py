@@ -24,7 +24,7 @@ def _creds() -> Credentials:
     return creds
 
 
-def upload(video: Path, script: dict, privacy: str = "private") -> str:
+def upload(video: Path, script: dict, privacy: str = "private", publish_at: str | None = None) -> str:
     yt = build("youtube", "v3", credentials=_creds())
     tags = " ".join(script["hashtags"])
     body = {
@@ -35,6 +35,9 @@ def upload(video: Path, script: dict, privacy: str = "private") -> str:
         },
         "status": {"privacyStatus": privacy, "selfDeclaredMadeForKids": MADE_FOR_KIDS},
     }
+    if publish_at:  # 排程發布：必須先是 private，YouTube 會在指定時間自動公開（ISO 8601，UTC）
+        body["status"]["privacyStatus"] = "private"
+        body["status"]["publishAt"] = publish_at
     req = yt.videos().insert(part="snippet,status", body=body,
                              media_body=MediaFileUpload(str(video), resumable=True))
     resp = None
