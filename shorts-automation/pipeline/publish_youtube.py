@@ -1,0 +1,43 @@
+"""用 YouTube Data API 上傳 Shorts。首次執行會開瀏覽器授權。"""
+from pathlib import Path
+
+from google.auth.transport.requests import Request
+from google.oauth2.credentials import Credentials
+from google_auth_oauthlib.flow import InstalledAppFlow
+from googleapiclient.discovery import build
+from googleapiclient.http import MediaFileUpload
+
+from .config import MADE_FOR_KIDS, ROOT
+
+SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
+
+
+def _creds() -> Credentials:
+    token = ROOT / "token.json"
+    creds = Credentials.from_authorized_user_file(str(token), SCOPES) if token.exists() else None
+    if creds and creds.expired and creds.refresh_token:
+        creds.refresh(Request())
+    elif not creds or not creds.valid:
+        flow = InstalledAppFlow.from_client_secrets_file(str(ROOT / "client_secret.json"), SCOPES)
+        creds = flow.run_local_server(port=0)
+    token.write_text(creds.to_json())
+    return creds
+
+
+def upload(video: Path, script: dict, privacy: str = "private") -> str:
+    yt = build("youtube", "v3", credentials=_creds())
+    tags = " ".join(script["hashtags"])
+    body = {
+        "snippet": {
+            "title": script["title"][:95],
+            "description": f'{script["description"]}\n\n{tags} #Shorts',
+            "categoryId": "20",  # Gaming
+        },
+        "status": {"privacyStatus": privacy, "selfDeclaredMadeForKids": MADE_FOR_KIDS},
+    }
+    req = yt.videos().insert(part="snippet,status", body=body,
+                             media_body=MediaFileUpload(str(video), resumable=True))
+    resp = None
+    while resp is None:
+        _, resp = req.next_chunk()
+    return resp["id"]
