@@ -17,6 +17,7 @@ SCRIPTS = ROOT / "scripts"
 STATE = OUTPUT / "schedule.json"
 TW = timezone(timedelta(hours=8))  # 台灣沒有日光節約時間
 PUBLISH_HOUR = int(os.getenv("PUBLISH_HOUR", "18"))  # 每天幾點公開（台灣時間）
+MAX_UPLOADS_PER_RUN = int(os.getenv("MAX_UPLOADS_PER_RUN", "3"))  # 每次最多上傳幾支（避免撞到 YouTube 每日上傳上限）
 
 
 def _rows():
@@ -112,6 +113,9 @@ def schedule():
         return
     state = json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {}
     plan_lines = []
+    if len(todo) > MAX_UPLOADS_PER_RUN:
+        print(f"這次最多上傳 {MAX_UPLOADS_PER_RUN} 支，其餘 {len(todo) - MAX_UPLOADS_PER_RUN} 支留待下次（可用 .env 的 MAX_UPLOADS_PER_RUN 調整）")
+        todo = todo[:MAX_UPLOADS_PER_RUN]
     for r in todo:
         out_dir = OUTPUT / r["id"]
         script = json.loads((out_dir / "script.json").read_text(encoding="utf-8"))
@@ -120,7 +124,14 @@ def schedule():
         credits = out_dir / "credits.txt"
         if credits.exists() and credits.read_text(encoding="utf-8").strip():
             script_yt["description"] += "\n\n" + credits.read_text(encoding="utf-8")
-        yt_id = publish_youtube.upload(out_dir / "final.mp4", script_yt, publish_at=slot.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        try:
+            yt_id = publish_youtube.upload(out_dir / "final.mp4", script_yt, publish_at=slot.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        except Exception as e:  # noqa: BLE001
+            if "uploadLimitExceeded" in str(e):
+                print(f"\n已達 YouTube 每日上傳上限，影片 {r['id']} 起的影片先保留為「已核准」。\n"
+                      "請到 https://www.youtube.com/verify 驗證頻道，或等約 24 小時後再執行 py run.py --schedule")
+                break
+            raise
         state[r["id"]] = slot.isoformat()
         r["status"] = "scheduled"
         _save_rows(rows)
