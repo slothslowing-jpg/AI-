@@ -50,9 +50,9 @@ def render(script: dict, out_dir: Path) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     results = [_segment(i, s, out_dir) for i, s in enumerate(script["scenes"])]
     segs = [r[0] for r in results]
-    credits = {(c["author"], c["url"]) for _, c in results if c}
-    lines = ["影片素材：Pexels（https://www.pexels.com）"]
-    lines += [f"- {a}：{u}" if a else f"- {u}" for a, u in sorted(credits)]
+    credits = {(c["source"], c["source_url"], c["author"], c["url"]) for _, c in results if c}
+    lines = ["影片素材：" + "、".join(f"{n}（{u}）" for n, u in sorted({(c[0], c[1]) for c in credits}))] if credits else []
+    lines += [f"- {a}：{u}" if a else f"- {u}" for _, _, a, u in sorted(credits)]
     (out_dir / "credits.txt").write_text("\n".join(lines), encoding="utf-8")
     (out_dir / "list.txt").write_text("".join(f"file '{s.name}'\n" for s in segs), encoding="utf-8")
     final = out_dir / "final.mp4"

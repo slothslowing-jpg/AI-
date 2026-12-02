@@ -19,7 +19,7 @@ pip install -r requirements.txt
 sudo apt-get install -y ffmpeg fonts-noto-cjk   # 字幕需要中文字型
 cp .env.example .env                            # 填入金鑰（.env 不會被提交）
 ```
-- Pexels API 金鑰（免費申請）。
+- 素材金鑰：Pexels 或 Pixabay 擇一（免費）。兩個都填時 Pexels 優先，找不到再用 Pixabay；都沒填就用純色背景。
 - Anthropic API 金鑰：**選用**。`scripts/` 裡已有 10 支事先寫好的腳本，不填也能跑；補新腳本時，可請 Claude 幫忙寫成同格式的 JSON 放進 `scripts/`。
 - YouTube：Google Cloud 建 OAuth 用戶端（桌面應用），存成 `client_secret.json`。
   **注意**：未通過 YouTube API 稽核的專案，API 上傳的影片會被鎖成「私人」。先上傳為私人，到 YouTube Studio 手動改公開，或申請稽核。
