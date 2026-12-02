@@ -18,17 +18,28 @@ def _duration(path: Path) -> float:
     return float(out.strip())
 
 
-def _segment(i: int, scene: dict, out_dir: Path) -> tuple[Path, dict | None]:
+def _segment(i: int, scene: dict, out_dir: Path, title: str) -> tuple[Path, dict | None]:
     audio = out_dir / f"seg{i}.mp3"
     asyncio.run(edge_tts.Communicate(scene["line"], TTS_VOICE).save(str(audio)))
     dur = _duration(audio) + 0.3
 
     srt = out_dir / f"seg{i}.srt"
     secs, ms = int(dur), int((dur % 1) * 1000)
-    srt.write_text(f"1\n00:00:00,000 --> 00:00:{secs:02},{ms:03}\n{scene['line']}\n", encoding="utf-8")
+    block = lambda text: f"1\n00:00:00,000 --> 00:00:{secs:02},{ms:03}\n{text}\n"
+    srt = out_dir / f"seg{i}.srt"
+    srt.write_text(block(scene["line"]), encoding="utf-8")
+    ttl = out_dir / f"seg{i}_title.srt"
+    ttl.write_text(block(title), encoding="utf-8")
 
-    style = f"FontName={FONT},FontSize=16,Alignment=2,MarginV=260,Outline=3,Bold=1,PrimaryColour=&HFFFFFF&"
-    sub = f"subtitles={srt.name}:force_style='{style}'"
+    # 字幕：黃字、粗黑邊，放在畫面下三分之一；標題：白字黑邊，固定在頂端。
+    # 注意：FFmpeg 會把 force_style 的數值乘以「畫面高度 / 288」（約 6.7 倍），
+    # 所以下面的數字是縮小後的值：FontSize 14 ≈ 93 像素，MarginV 55 ≈ 367 像素。
+    sub_style = (f"FontName={FONT},FontSize=14,Bold=1,Alignment=2,MarginV=55,MarginL=10,MarginR=10,"
+                 "PrimaryColour=&H00F0FF&,OutlineColour=&H000000&,Outline=1.6,Shadow=0.5,BorderStyle=1")
+    title_style = (f"FontName={FONT},FontSize=9,Bold=1,Alignment=6,MarginV=34,MarginL=10,MarginR=10,"
+                   "PrimaryColour=&HFFFFFF&,OutlineColour=&H000000&,Outline=1.2,Shadow=0.4,BorderStyle=1")
+    sub = (f"subtitles={ttl.name}:force_style='{title_style}',"
+           f"subtitles={srt.name}:force_style='{sub_style}'")
     found = stock.fetch(scene["keywords"])
     clip, credit = found if found else (None, None)
     out = out_dir / f"seg{i}.mp4"
@@ -48,7 +59,7 @@ def _segment(i: int, scene: dict, out_dir: Path) -> tuple[Path, dict | None]:
 
 def render(script: dict, out_dir: Path) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
-    results = [_segment(i, s, out_dir) for i, s in enumerate(script["scenes"])]
+    results = [_segment(i, s, out_dir, script["title"]) for i, s in enumerate(script["scenes"])]
     segs = [r[0] for r in results]
     credits = {(c["source"], c["source_url"], c["author"], c["url"]) for _, c in results if c}
     lines = ["影片素材：" + "、".join(f"{n}（{u}）" for n, u in sorted({(c[0], c[1]) for c in credits}))] if credits else []
