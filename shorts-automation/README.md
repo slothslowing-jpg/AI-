@@ -23,7 +23,7 @@ cp .env.example .env                            # 填入金鑰（.env 不會被�
 - Anthropic API 金鑰：**選用**。`scripts/` 裡已有 10 支事先寫好的腳本，不填也能跑；補新腳本時，可請 Claude 幫忙寫成同格式的 JSON 放進 `scripts/`。
 - YouTube：Google Cloud 建 OAuth 用戶端（桌面應用），存成 `client_secret.json`。
   **注意**：未通過 YouTube API 稽核的專案，API 上傳的影片會被鎖成「私人」。先上傳為私人，到 YouTube Studio 手動改公開，或申請稽核。
-- Instagram：需專業帳號 + 綁定 Facebook 粉專 + Meta 開發者 App（權限 `instagram_content_publish`）。API 只吃「公開網址」影片，需另外放到 R2/S3，並設定 `PUBLIC_VIDEO_BASE_URL`。
+- Instagram：使用「Instagram 登入版 API」，需專業帳號 + Meta 開發者 App（權限 `instagram_business_basic`、`instagram_business_content_publish`），不需要 Facebook 粉專。長效金鑰約 60 天到期，需定期更新。API 只吃「公開網址」影片，需另外放到 R2/S3，並設定 `PUBLIC_VIDEO_BASE_URL`。
 
 ## 每週時間（約 3～4 小時）
 | 事項 | 時間 |
