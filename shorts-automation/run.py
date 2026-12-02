@@ -30,6 +30,22 @@ def _save_rows(rows):
         w.writerows(rows)
 
 
+def _sync_scripts() -> None:
+    """scripts/ 裡有、topics.csv 沒有的腳本，自動補成 todo（不會動到已有的狀態）。"""
+    rows = _rows()
+    have = {r["id"] for r in rows}
+    added = 0
+    for f in sorted(SCRIPTS.glob("*.json"), key=lambda x: int(x.stem) if x.stem.isdigit() else 10**9):
+        if f.stem in have or not f.stem.isdigit():
+            continue
+        title = json.loads(f.read_text(encoding="utf-8")).get("title", f.stem).rstrip("？?")
+        rows.append({"id": f.stem, "topic": title, "angle": "", "status": "todo"})
+        added += 1
+    if added:
+        _save_rows(rows)
+        print(f"已從 scripts/ 補登 {added} 個新題目")
+
+
 def make_one() -> bool:
     from pipeline import render, scriptgen
     rows = _rows()
@@ -53,6 +69,7 @@ def make_one() -> bool:
 
 
 def make(n: int):
+    _sync_scripts()
     for _ in range(n):
         if not make_one():
             break
