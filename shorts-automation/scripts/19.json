@@ -1,0 +1,40 @@
+{
+  "title": "蝙蝠怎麼在黑暗中找路？",
+  "scenes": [
+    {
+      "line": "蝙蝠在黑漆漆的洞裡，怎麼不會撞到東西？",
+      "keywords": "bat flying night"
+    },
+    {
+      "line": "牠們會發出人耳聽不到的高頻聲音。",
+      "keywords": "sound waves"
+    },
+    {
+      "line": "聲音碰到東西，就會彈回來，這叫回聲。",
+      "keywords": "echo canyon"
+    },
+    {
+      "line": "蝙蝠用耳朵聽回聲，就能知道東西的位置和距離。",
+      "keywords": "bat cave"
+    },
+    {
+      "line": "這個本事，叫做回聲定位。",
+      "keywords": "bats cave flying"
+    },
+    {
+      "line": "按訂閱，看更多動物小知識！",
+      "keywords": "night sky bats"
+    }
+  ],
+  "description": "蝙蝠怎麼在黑暗中找路\n每天一個科學小知識，按訂閱不錯過！",
+  "hashtags": [
+    "#科學",
+    "#冷知識",
+    "#兒童",
+    "#學習",
+    "#Shorts"
+  ],
+  "fact_check": [
+    "大多數小蝙蝠科使用超音波回聲定位；部分大型果蝠不使用或使用簡單舌頭聲"
+  ]
+}

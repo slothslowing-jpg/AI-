@@ -1,0 +1,40 @@
+{
+  "title": "為什麼磁鐵能吸住鐵？",
+  "scenes": [
+    {
+      "line": "磁鐵為什麼能吸住鐵釘？",
+      "keywords": "magnet iron nails"
+    },
+    {
+      "line": "磁鐵的周圍，有一個看不見的力量範圍，叫做磁場。",
+      "keywords": "magnet field"
+    },
+    {
+      "line": "鐵靠近磁場，自己也會變成一個小磁鐵，所以被吸住了。",
+      "keywords": "paper clips magnet"
+    },
+    {
+      "line": "不過不是什麼金屬都會被吸，鋁和銅就不會。",
+      "keywords": "aluminum copper metal"
+    },
+    {
+      "line": "鐵、鎳、鈷，是比較容易被磁鐵吸的金屬。",
+      "keywords": "metal objects"
+    },
+    {
+      "line": "按訂閱，看更多科學小知識！",
+      "keywords": "magnet experiment"
+    }
+  ],
+  "description": "為什麼磁鐵能吸住鐵\n每天一個科學小知識，按訂閱不錯過！",
+  "hashtags": [
+    "#科學",
+    "#冷知識",
+    "#兒童",
+    "#學習",
+    "#Shorts"
+  ],
+  "fact_check": [
+    "鐵、鈷、鎳為鐵磁性；鋁為順磁性但磁力極弱、銅為抗磁性，日常看起來『不會被吸』"
+  ]
+}

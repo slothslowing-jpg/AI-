@@ -1,0 +1,40 @@
+{
+  "title": "為什麼氣球摩擦頭髮會黏住牆？",
+  "scenes": [
+    {
+      "line": "氣球摩擦頭髮後，為什麼能黏在牆上？",
+      "keywords": "balloon static hair"
+    },
+    {
+      "line": "因為摩擦的時候，電子從頭髮跑到氣球上。",
+      "keywords": "hair balloon"
+    },
+    {
+      "line": "氣球帶了多出來的電，就是靜電。",
+      "keywords": "static electricity"
+    },
+    {
+      "line": "靠近牆壁時，牆壁表面的電會被吸引，氣球就黏住了。",
+      "keywords": "balloon wall"
+    },
+    {
+      "line": "乾燥的冬天，特別容易出現靜電。",
+      "keywords": "winter dry"
+    },
+    {
+      "line": "按訂閱，看更多科學小實驗！",
+      "keywords": "kids balloons"
+    }
+  ],
+  "description": "為什麼氣球摩擦頭髮會黏住牆\n每天一個科學小知識，按訂閱不錯過！",
+  "hashtags": [
+    "#科學",
+    "#冷知識",
+    "#兒童",
+    "#學習",
+    "#Shorts"
+  ],
+  "fact_check": [
+    "摩擦起電：氣球與毛髮間電子轉移，氣球帶負電；牆面因極化產生吸引力；此為安全的日常現象，本片不涉及高壓或危險操作"
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "title": "蜜蜂會跳舞告訴同伴花在哪裡？",
+  "scenes": [
+    {
+      "line": "你知道嗎？蜜蜂會跳舞，告訴同伴哪裡有花。",
+      "keywords": "honey bee flower"
+    },
+    {
+      "line": "找到花蜜的蜜蜂回到蜂巢後，會跳一種搖擺舞。",
+      "keywords": "bees honeycomb hive"
+    },
+    {
+      "line": "舞蹈的方向，代表花的方向。",
+      "keywords": "bee dance hive"
+    },
+    {
+      "line": "跳得越久，通常代表花離蜂巢越遠。",
+      "keywords": "bees buzzing"
+    },
+    {
+      "line": "同伴看懂了，就會飛去找花蜜。",
+      "keywords": "bees flying flowers"
+    },
+    {
+      "line": "喜歡動物小知識，記得按訂閱！",
+      "keywords": "bee on flower"
+    }
+  ],
+  "description": "蜜蜂會跳舞告訴同伴花在哪裡\n每天一個科學小知識，按訂閱不錯過！",
+  "hashtags": [
+    "#科學",
+    "#冷知識",
+    "#兒童",
+    "#學習",
+    "#Shorts"
+  ],
+  "fact_check": [
+    "蜜蜂搖擺舞：角度對應花相對於太陽的方向，搖擺持續時間與距離相關（卡爾·馮·弗里施獲1973年諾貝爾獎）"
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "title": "為什麼月亮會有圓缺？",
+  "scenes": [
+    {
+      "line": "月亮為什麼有時圓圓的，有時彎彎的？",
+      "keywords": "moon phases night sky"
+    },
+    {
+      "line": "月亮自己不會發光，我們看到的是被太陽照亮的那一半。",
+      "keywords": "moon sunlight space"
+    },
+    {
+      "line": "月亮繞著地球轉，我們從不同的角度，看到它亮的部分不一樣多。",
+      "keywords": "moon orbit earth"
+    },
+    {
+      "line": "所以有時看到滿滿的圓，有時只看到細細的月牙。",
+      "keywords": "crescent moon"
+    },
+    {
+      "line": "很多人以為是地球的影子擋住月亮，其實不是。",
+      "keywords": "earth shadow moon"
+    },
+    {
+      "line": "按訂閱，下次再告訴你更多！",
+      "keywords": "full moon night"
+    }
+  ],
+  "description": "為什麼月亮會有圓缺\n每天一個科學小知識，按訂閱不錯過！",
+  "hashtags": [
+    "#科學",
+    "#冷知識",
+    "#兒童",
+    "#學習",
+    "#Shorts"
+  ],
+  "fact_check": [
+    "月相是月球被太陽照亮的半球被我們看到的比例不同；月食才是地球影子造成"
+  ]
+}

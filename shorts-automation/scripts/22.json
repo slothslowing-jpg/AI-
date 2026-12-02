@@ -1,0 +1,40 @@
+{
+  "title": "流星是什麼？",
+  "scenes": [
+    {
+      "line": "夜晚的流星，是什麼東西？",
+      "keywords": "meteor night sky"
+    },
+    {
+      "line": "流星不是星星掉下來，而是太空中的小石塊或灰塵。",
+      "keywords": "space dust asteroid"
+    },
+    {
+      "line": "它們以非常快的速度，衝進地球的大氣層。",
+      "keywords": "earth atmosphere space"
+    },
+    {
+      "line": "和空氣摩擦後變得很熱，就發出亮光。",
+      "keywords": "fireball night"
+    },
+    {
+      "line": "大部分的流星，在半空中就燒光了。",
+      "keywords": "shooting star"
+    },
+    {
+      "line": "按訂閱，一起看星星！",
+      "keywords": "milky way night"
+    }
+  ],
+  "description": "流星是什麼\n每天一個科學小知識，按訂閱不錯過！",
+  "hashtags": [
+    "#科學",
+    "#冷知識",
+    "#兒童",
+    "#學習",
+    "#Shorts"
+  ],
+  "fact_check": [
+    "流星為流星體進入大氣層，空氣壓縮與摩擦加熱發光；未燒盡落到地面者稱隕石"
+  ]
+}

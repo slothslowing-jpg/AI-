@@ -1,0 +1,40 @@
+{
+  "title": "為什麼飛機能飛起來？",
+  "scenes": [
+    {
+      "line": "那麼重的飛機，為什麼能飛上天？",
+      "keywords": "airplane flying sky"
+    },
+    {
+      "line": "關鍵在機翼，它的形狀會把迎面來的空氣，往下推。",
+      "keywords": "airplane wing closeup"
+    },
+    {
+      "line": "空氣被往下推，機翼就會得到往上的力，這個力叫升力。",
+      "keywords": "wing airflow"
+    },
+    {
+      "line": "飛機要先在跑道上加速，速度夠快，升力夠大，才能離地。",
+      "keywords": "airplane takeoff runway"
+    },
+    {
+      "line": "飛機的引擎，負責提供往前的推力。",
+      "keywords": "jet engine"
+    },
+    {
+      "line": "喜歡的話，記得按訂閱喔！",
+      "keywords": "airplane clouds window"
+    }
+  ],
+  "description": "為什麼飛機能飛起來\n每天一個科學小知識，按訂閱不錯過！",
+  "hashtags": [
+    "#科學",
+    "#冷知識",
+    "#兒童",
+    "#學習",
+    "#Shorts"
+  ],
+  "fact_check": [
+    "採用『機翼把空氣向下偏折產生升力』的說法；避免常見的『上下氣流必須同時到達後緣』錯誤解釋"
+  ]
+}

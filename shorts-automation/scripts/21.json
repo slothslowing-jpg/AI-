@@ -1,0 +1,40 @@
+{
+  "title": "為什麼會有地震？",
+  "scenes": [
+    {
+      "line": "地震到底是怎麼來的？",
+      "keywords": "earthquake damage"
+    },
+    {
+      "line": "地球表面的岩石，被分成好多塊，叫做板塊。",
+      "keywords": "world map tectonic"
+    },
+    {
+      "line": "板塊會非常緩慢地移動，互相推擠。",
+      "keywords": "earth crust rocks"
+    },
+    {
+      "line": "岩石累積了很大的力量，突然斷裂，就會產生地震。",
+      "keywords": "rock fault cracked"
+    },
+    {
+      "line": "台灣就在板塊交界附近，所以比較常發生地震。",
+      "keywords": "taiwan mountains"
+    },
+    {
+      "line": "按訂閱，學會地震小知識！",
+      "keywords": "city skyline"
+    }
+  ],
+  "description": "為什麼會有地震\n每天一個科學小知識，按訂閱不錯過！",
+  "hashtags": [
+    "#科學",
+    "#冷知識",
+    "#兒童",
+    "#學習",
+    "#Shorts"
+  ],
+  "fact_check": [
+    "台灣位於菲律賓海板塊與歐亞板塊交界附近；影片未涉及預測地震與避難方法，若加入請對照氣象署等官方資料"
+  ]
+}

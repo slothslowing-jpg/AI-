@@ -1,0 +1,40 @@
+{
+  "title": "為什麼星星會一閃一閃？",
+  "scenes": [
+    {
+      "line": "為什麼夜空的星星，看起來一閃一閃的？",
+      "keywords": "stars twinkling night sky"
+    },
+    {
+      "line": "星星的光，從非常遠的地方出發，最後要穿過地球的大氣。",
+      "keywords": "space stars"
+    },
+    {
+      "line": "大氣一直在流動，空氣有冷有熱，光線被一直輕輕折彎。",
+      "keywords": "atmosphere air"
+    },
+    {
+      "line": "所以我們看到的星光，就一閃一閃的。",
+      "keywords": "stars timelapse"
+    },
+    {
+      "line": "太空人在太空裡看星星，就不會閃爍。",
+      "keywords": "astronaut space"
+    },
+    {
+      "line": "按訂閱，一起認識夜空！",
+      "keywords": "night sky camping"
+    }
+  ],
+  "description": "為什麼星星會一閃一閃\n每天一個科學小知識，按訂閱不錯過！",
+  "hashtags": [
+    "#科學",
+    "#冷知識",
+    "#兒童",
+    "#學習",
+    "#Shorts"
+  ],
+  "fact_check": [
+    "閃爍來自大氣折射率擾動；行星因視面積較大通常閃爍較不明顯，影片未提；太空中無大氣所以不閃爍"
+  ]
+}
