@@ -35,7 +35,7 @@ def make():
         return
     out_dir = OUTPUT / row["id"]
     out_dir.mkdir(parents=True, exist_ok=True)
-    script = scriptgen.generate(row["game"], row["topic"], row["angle"])
+    script = scriptgen.generate(row["topic"], row["angle"])
     (out_dir / "script.json").write_text(json.dumps(script, ensure_ascii=False, indent=2), encoding="utf-8")
     video = render.render(script, out_dir)
     row["status"] = "review"

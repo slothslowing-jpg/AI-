@@ -1,12 +1,14 @@
-"""TTS 配音 + 遊戲畫面裁成 9:16 + 燒入字幕，輸出 mp4。需要 ffmpeg。"""
+"""逐句 TTS 配音 + Pexels 素材（找不到就用純色背景）+ 字幕，合成 9:16 mp4。需要 ffmpeg。"""
 import asyncio
-import random
 import subprocess
 from pathlib import Path
 
 import edge_tts
 
-from .config import GAMEPLAY, TTS_VOICE
+from . import stock
+from .config import FONT, TTS_VOICE
+
+COLORS = ["0x1b3a5c", "0x3b2a5c", "0x1f5c4a", "0x5c3a1f"]
 
 
 def _duration(path: Path) -> float:
@@ -16,44 +18,38 @@ def _duration(path: Path) -> float:
     return float(out.strip())
 
 
-def _ts(sec: float) -> str:
-    h, rem = divmod(sec, 3600)
-    m, s = divmod(rem, 60)
-    return f"{int(h):02}:{int(m):02}:{int(s):02},{int((s % 1) * 1000):03}"
+def _segment(i: int, scene: dict, out_dir: Path) -> Path:
+    audio = out_dir / f"seg{i}.mp3"
+    asyncio.run(edge_tts.Communicate(scene["line"], TTS_VOICE).save(str(audio)))
+    dur = _duration(audio) + 0.3
 
+    srt = out_dir / f"seg{i}.srt"
+    secs, ms = int(dur), int((dur % 1) * 1000)
+    srt.write_text(f"1\n00:00:00,000 --> 00:00:{secs:02},{ms:03}\n{scene['line']}\n", encoding="utf-8")
 
-def _write_srt(lines: list[str], total: float, path: Path) -> None:
-    weights = [max(len(x), 1) for x in lines]
-    scale = total / sum(weights)
-    t, blocks = 0.0, []
-    for i, (line, w) in enumerate(zip(lines, weights), 1):
-        end = t + w * scale
-        blocks.append(f"{i}\n{_ts(t)} --> {_ts(end)}\n{line}\n")
-        t = end
-    path.write_text("\n".join(blocks), encoding="utf-8")
+    style = f"FontName={FONT},FontSize=16,Alignment=2,MarginV=260,Outline=3,Bold=1,PrimaryColour=&HFFFFFF&"
+    sub = f"subtitles={srt.name}:force_style='{style}'"
+    clip = stock.fetch(scene["keywords"])
+    out = out_dir / f"seg{i}.mp4"
+    if clip:
+        inputs = ["-stream_loop", "-1", "-i", str(clip.resolve())]
+        vf = f"scale=-2:1920,crop=1080:1920,setsar=1,fps=30,{sub}"
+    else:
+        inputs = ["-f", "lavfi", "-i", f"color=c={COLORS[i % len(COLORS)]}:s=1080x1920:r=30"]
+        vf = f"setsar=1,{sub}"
+    subprocess.run(
+        ["ffmpeg", "-y", *inputs, "-i", audio.name, "-t", f"{dur:.2f}", "-vf", vf,
+         "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+         "-c:a", "aac", "-ar", "44100", "-ac", "2", out.name],
+        check=True, cwd=out_dir)
+    return out
 
 
 def render(script: dict, out_dir: Path) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
-    clips = sorted(GAMEPLAY.glob("*.mp4"))
-    if not clips:
-        raise FileNotFoundError("assets/gameplay/ 沒有影片素材，請放入你自己錄製的遊戲畫面（見 README）")
-    clip = random.choice(clips)
-
-    audio = out_dir / "voice.mp3"
-    asyncio.run(edge_tts.Communicate("。".join(script["lines"]), TTS_VOICE).save(str(audio)))
-    dur = _duration(audio) + 0.5
-
-    srt = out_dir / "subs.srt"
-    _write_srt(script["lines"], dur, srt)
-
-    out = out_dir / "final.mp4"
-    style = "FontSize=14,Alignment=2,MarginV=120,Outline=2,Bold=1"
-    vf = ("scale=-2:1920,crop=1080:1920,"
-          f"subtitles={srt.name}:force_style='{style}'")
-    subprocess.run(
-        ["ffmpeg", "-y", "-stream_loop", "-1", "-i", str(clip.resolve()), "-i", str(audio.resolve()),
-         "-t", f"{dur:.2f}", "-vf", vf, "-map", "0:v", "-map", "1:a",
-         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(out.name)],
-        check=True, cwd=out_dir)
-    return out
+    segs = [_segment(i, s, out_dir) for i, s in enumerate(script["scenes"])]
+    (out_dir / "list.txt").write_text("".join(f"file '{s.name}'\n" for s in segs), encoding="utf-8")
+    final = out_dir / "final.mp4"
+    subprocess.run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", "list.txt",
+                    "-c", "copy", final.name], check=True, cwd=out_dir)
+    return final

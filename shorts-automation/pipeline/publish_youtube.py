@@ -31,7 +31,7 @@ def upload(video: Path, script: dict, privacy: str = "private") -> str:
         "snippet": {
             "title": script["title"][:95],
             "description": f'{script["description"]}\n\n{tags} #Shorts',
-            "categoryId": "20",  # Gaming
+            "categoryId": "27",  # Education
         },
         "status": {"privacyStatus": privacy, "selfDeclaredMadeForKids": MADE_FOR_KIDS},
     }
