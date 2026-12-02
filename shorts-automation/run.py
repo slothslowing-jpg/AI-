@@ -2,6 +2,7 @@
   py run.py --make 7            # 一次做 7 支（狀態 review）
   py run.py --approve 1 2 3     # 你看過、事實查證過的影片標成「核准」
   py run.py --schedule          # 核准的影片上傳到 YouTube，並排好每天發布時間，同時產生 Instagram 排程清單
+  py run.py --auto 7            # 全自動：做 7 支、核准、上傳 YouTube 並排程（無人工審核）
   py run.py --publish 1         # （舊）立刻上傳單支為私人
 """
 import argparse
@@ -133,6 +134,15 @@ def schedule():
     print(f"\nInstagram 排程清單已寫入：{plan}")
 
 
+def auto(n: int):
+    """全自動：做 n 支 → 全部核准 → 上傳 YouTube 並排程（每天一支）。沒有人工審核，影片在公開前都是私人，可到 YouTube Studio 刪除。"""
+    make(n)
+    review_ids = [r["id"] for r in _rows() if r["status"] == "review"]
+    if review_ids:
+        approve(review_ids)
+    schedule()
+
+
 def publish(video_id: str):
     from pipeline import publish_youtube
     out_dir = OUTPUT / video_id
@@ -149,6 +159,7 @@ if __name__ == "__main__":
     ap.add_argument("--make", nargs="?", const=1, type=int, metavar="N")
     ap.add_argument("--approve", nargs="+", metavar="ID")
     ap.add_argument("--schedule", action="store_true")
+    ap.add_argument("--auto", nargs="?", const=7, type=int, metavar="N")
     ap.add_argument("--publish", metavar="ID")
     a = ap.parse_args()
     if a.make:
@@ -157,6 +168,8 @@ if __name__ == "__main__":
         approve(a.approve)
     elif a.schedule:
         schedule()
+    elif a.auto:
+        auto(a.auto)
     elif a.publish:
         publish(a.publish)
     else:
