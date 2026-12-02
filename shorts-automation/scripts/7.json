@@ -1,0 +1,41 @@
+{
+  "title": "為什麼海水是鹹的？",
+  "scenes": [
+    {
+      "line": "海水為什麼是鹹的？",
+      "keywords": "ocean waves beach"
+    },
+    {
+      "line": "下雨的時候，雨水會慢慢沖刷岩石和土壤。",
+      "keywords": "rain rocks mountain"
+    },
+    {
+      "line": "岩石裡的鹽類和礦物質，就被帶進河流。",
+      "keywords": "river flowing"
+    },
+    {
+      "line": "河水流進大海，海水蒸發變成雲，鹽卻留了下來。",
+      "keywords": "ocean evaporation clouds"
+    },
+    {
+      "line": "經過好幾億年，海水就越來越鹹。",
+      "keywords": "deep blue ocean"
+    },
+    {
+      "line": "喜歡的話，按訂閱喔！",
+      "keywords": "sea sunset"
+    }
+  ],
+  "description": "為什麼海水是鹹的\n每天一個科學小知識，按訂閱不錯過！",
+  "hashtags": [
+    "#科學",
+    "#冷知識",
+    "#兒童",
+    "#學習",
+    "#Shorts"
+  ],
+  "fact_check": [
+    "海水鹽分主要來自陸地岩石風化經河流帶入，以及海底火山熱泉等",
+    "『好幾億年』為概略說法，海洋鹽度已大致穩定，若需精確請查證"
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "title": "章魚有三顆心臟",
+  "scenes": [
+    {
+      "line": "你知道嗎？章魚有三顆心臟。",
+      "keywords": "octopus underwater"
+    },
+    {
+      "line": "兩顆心臟負責把血送到鰓，讓血液吸收氧氣。",
+      "keywords": "octopus gills ocean"
+    },
+    {
+      "line": "另一顆心臟，把血液送到全身。",
+      "keywords": "octopus swimming"
+    },
+    {
+      "line": "章魚的血液還是藍色的，因為裡面含的是銅，不是鐵。",
+      "keywords": "blue ocean water"
+    },
+    {
+      "line": "我們人類的血是紅色，是因為含有鐵。",
+      "keywords": "red blood cells"
+    },
+    {
+      "line": "按訂閱，看更多動物小知識！",
+      "keywords": "coral reef fish"
+    }
+  ],
+  "description": "章魚有三顆心臟\n每天一個科學小知識，按訂閱不錯過！",
+  "hashtags": [
+    "#科學",
+    "#冷知識",
+    "#兒童",
+    "#學習",
+    "#Shorts"
+  ],
+  "fact_check": [
+    "章魚有兩顆鰓心與一顆體心，血液含血藍蛋白（銅），氧合時呈藍色",
+    "『人類血紅是因為含鐵（血紅素）』正確"
+  ]
+}

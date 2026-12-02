@@ -1,0 +1,41 @@
+{
+  "title": "為什麼天空是藍色的？",
+  "scenes": [
+    {
+      "line": "你有想過，天空為什麼是藍色的嗎？",
+      "keywords": "blue sky clouds"
+    },
+    {
+      "line": "陽光看起來是白色，其實裡面藏著好多種顏色。",
+      "keywords": "sunlight rays sky"
+    },
+    {
+      "line": "這些光穿過空氣時，會撞到小小的空氣分子。",
+      "keywords": "air sunlight atmosphere"
+    },
+    {
+      "line": "藍光的波長比較短，最容易被撞得四處散開。",
+      "keywords": "blue light waves"
+    },
+    {
+      "line": "所以不管你看向哪裡，都有藍光飄進眼睛。",
+      "keywords": "looking up blue sky"
+    },
+    {
+      "line": "喜歡科學小知識，就按訂閱，下次再告訴你！",
+      "keywords": "kids curious sky"
+    }
+  ],
+  "description": "為什麼天空是藍色的\n每天一個科學小知識，按訂閱不錯過！",
+  "hashtags": [
+    "#科學",
+    "#冷知識",
+    "#兒童",
+    "#學習",
+    "#Shorts"
+  ],
+  "fact_check": [
+    "陽光穿過大氣時，短波長的藍光被空氣分子散射得比紅光更多（瑞利散射）",
+    "日落變紅是因為光走過更長的大氣層，藍光被散射掉，本片未提，可略"
+  ]
+}

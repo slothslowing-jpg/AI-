@@ -4,7 +4,7 @@
 不需要自己錄影：畫面用 Pexels 免費素材，配音用 TTS。
 
 ## 流程
-選題庫 `topics.csv` → Claude 寫腳本（每句配一個畫面關鍵字）→ 逐句 TTS 配音
+選題庫 `topics.csv` → 腳本（優先讀 `scripts/<id>.json`；沒有才呼叫 Anthropic API；每句配一個畫面關鍵字）→ 逐句 TTS 配音
 → Pexels 直式素材 + 字幕（FFmpeg 合成，找不到素材時用純色背景）
 → **人工審核** → 發布 YouTube Shorts 與 Instagram Reels → 每週看數據調整選題。
 
@@ -19,7 +19,8 @@ pip install -r requirements.txt
 sudo apt-get install -y ffmpeg fonts-noto-cjk   # 字幕需要中文字型
 cp .env.example .env                            # 填入金鑰（.env 不會被提交）
 ```
-- Anthropic API 金鑰、Pexels API 金鑰（免費申請）。
+- Pexels API 金鑰（免費申請）。
+- Anthropic API 金鑰：**選用**。`scripts/` 裡已有 10 支事先寫好的腳本，不填也能跑；補新腳本時，可請 Claude 幫忙寫成同格式的 JSON 放進 `scripts/`。
 - YouTube：Google Cloud 建 OAuth 用戶端（桌面應用），存成 `client_secret.json`。
   **注意**：未通過 YouTube API 稽核的專案，API 上傳的影片會被鎖成「私人」。先上傳為私人，到 YouTube Studio 手動改公開，或申請稽核。
 - Instagram：需專業帳號 + 綁定 Facebook 粉專 + Meta 開發者 App（權限 `instagram_content_publish`）。API 只吃「公開網址」影片，需另外放到 R2/S3，並設定 `PUBLIC_VIDEO_BASE_URL`。

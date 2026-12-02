@@ -1,4 +1,4 @@
-"""每天跑一次：取下一個題目 → 腳本 → 渲染 → 存成「待審核」。
+"""每天跑一次：取下一個題目 → 腳本（優先讀 scripts/<id>.json）→ 渲染 → 存成「待審核」。
 加 --publish 才會真的發布（建議只對已審核通過的腳本使用）。
 
 用法：
@@ -11,7 +11,9 @@ import json
 import os
 from pathlib import Path
 
-from pipeline.config import OUTPUT, TOPICS_CSV
+from pipeline.config import OUTPUT, ROOT, TOPICS_CSV
+
+SCRIPTS = ROOT / "scripts"
 
 
 def _rows():
@@ -35,7 +37,11 @@ def make():
         return
     out_dir = OUTPUT / row["id"]
     out_dir.mkdir(parents=True, exist_ok=True)
-    script = scriptgen.generate(row["topic"], row["angle"])
+    prepared = SCRIPTS / f"{row['id']}.json"
+    if prepared.exists():  # 事先寫好的腳本（不需要 Anthropic API）
+        script = json.loads(prepared.read_text(encoding="utf-8"))
+    else:
+        script = scriptgen.generate(row["topic"], row["angle"])
     (out_dir / "script.json").write_text(json.dumps(script, ensure_ascii=False, indent=2), encoding="utf-8")
     video = render.render(script, out_dir)
     row["status"] = "review"
