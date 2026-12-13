@@ -1,6 +1,7 @@
 """用 YouTube Data API 上傳 Shorts。首次執行會開瀏覽器授權。"""
 from pathlib import Path
 
+from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
@@ -16,8 +17,12 @@ def _creds() -> Credentials:
     token = ROOT / "token.json"
     creds = Credentials.from_authorized_user_file(str(token), SCOPES) if token.exists() else None
     if creds and creds.expired and creds.refresh_token:
-        creds.refresh(Request())
-    elif not creds or not creds.valid:
+        try:
+            creds.refresh(Request())
+        except RefreshError:  # 授權過期或被撤銷（測試中的應用程式約 7 天），重新登入一次
+            print("YouTube 授權已過期，請在瀏覽器重新登入授權一次。")
+            creds = None
+    if not creds or not creds.valid:
         flow = InstalledAppFlow.from_client_secrets_file(str(ROOT / "client_secret.json"), SCOPES)
         creds = flow.run_local_server(port=0)
     token.write_text(creds.to_json())
