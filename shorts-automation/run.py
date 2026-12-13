@@ -1,6 +1,7 @@
 """遊戲外的每週流程：
   py run.py --make 7            # 一次做 7 支（狀態 review）
   py run.py --approve 1 2 3     # 你看過、事實查證過的影片標成「核准」
+  py run.py --import 檔案1.json 檔案2.json   # 匯入「一個檔案多支腳本」的批次檔
   py run.py --schedule          # 核准的影片上傳到 YouTube，並排好每天發布時間，同時產生 Instagram 排程清單
   py run.py --auto 7            # 全自動：做 7 支、核准、上傳 YouTube 並排程（無人工審核）
   py run.py --publish 1         # （舊）立刻上傳單支為私人
@@ -46,6 +47,40 @@ def _sync_scripts() -> None:
     if added:
         _save_rows(rows)
         print(f"已從 scripts/ 補登 {added} 個新題目")
+
+
+def import_scripts(paths: list[str]) -> None:
+    """把「一個檔案裡有一整批腳本」的 JSON 拆成 scripts/<編號>.json，並補進 topics.csv。
+    標題以 EP數字 開頭就用該數字當編號（例如 EP71 → 71.json），否則接在最大編號後面。已存在的編號不會被覆蓋。"""
+    import re
+    SCRIPTS.mkdir(exist_ok=True)
+    nums = [int(f.stem) for f in SCRIPTS.glob("*.json") if f.stem.isdigit()]
+    next_id = max(nums, default=0) + 1
+    added = skipped = 0
+    for path in paths:
+        data = json.loads(open(path, encoding="utf-8-sig").read())
+        for item in data if isinstance(data, list) else [data]:
+            scenes = item.get("scenes") or []
+            if not item.get("title") or not scenes or any("line" not in x or "keywords" not in x for x in scenes):
+                print(f"略過格式不完整的腳本：{item.get('title', '(沒有標題)')}")
+                skipped += 1
+                continue
+            for key, default in (("description", ""), ("hashtags", []), ("fact_check", [])):
+                item.setdefault(key, default)
+            if isinstance(item["fact_check"], str):
+                item["fact_check"] = [item["fact_check"]]
+            m = re.match(r"\s*EP\s*(\d+)", item["title"], re.I)
+            sid = m.group(1).lstrip("0") if m else None
+            if not sid or (SCRIPTS / f"{sid}.json").exists():
+                if sid:
+                    print(f"編號 {sid} 已存在，改用新編號：{item['title']}")
+                while (SCRIPTS / f"{next_id}.json").exists():
+                    next_id += 1
+                sid, next_id = str(next_id), next_id + 1
+            (SCRIPTS / f"{sid}.json").write_text(json.dumps(item, ensure_ascii=False, indent=2), encoding="utf-8")
+            added += 1
+    print(f"匯入 {added} 支，略過 {skipped} 支")
+    _sync_scripts()
 
 
 def make_one() -> bool:
@@ -174,6 +209,7 @@ if __name__ == "__main__":
     ap.add_argument("--make", nargs="?", const=1, type=int, metavar="N")
     ap.add_argument("--approve", nargs="+", metavar="ID")
     ap.add_argument("--schedule", action="store_true")
+    ap.add_argument("--import", dest="import_files", nargs="+", metavar="FILE")
     ap.add_argument("--auto", nargs="?", const=7, type=int, metavar="N")
     ap.add_argument("--publish", metavar="ID")
     a = ap.parse_args()
@@ -181,6 +217,8 @@ if __name__ == "__main__":
         make(a.make)
     elif a.approve:
         approve(a.approve)
+    elif a.import_files:
+        import_scripts(a.import_files)
     elif a.schedule:
         schedule()
     elif a.auto:
