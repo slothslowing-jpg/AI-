@@ -61,6 +61,10 @@ def make_one() -> bool:
     if prepared.exists():  # 事先寫好的腳本（不需要 Anthropic API）
         script = json.loads(prepared.read_text(encoding="utf-8"))
     else:
+        if not os.getenv("ANTHROPIC_API_KEY"):
+            print(f"找不到 scripts/{row['id']}.json，也沒有設定 ANTHROPIC_API_KEY，無法產生腳本。\n"
+                  "請把新的腳本放進 scripts 資料夾（見 README），或請 Claude 再寫一批。")
+            return False
         script = scriptgen.generate(row["topic"], row["angle"])
     (out_dir / "script.json").write_text(json.dumps(script, ensure_ascii=False, indent=2), encoding="utf-8")
     video = render.render(script, out_dir)
