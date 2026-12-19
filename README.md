@@ -2,6 +2,9 @@
 
 適合 4～6 歲幼兒、銜接國小一年級程度的注音符號互動學習網頁遊戲。
 
+## 上線（GitHub Pages）
+推到 `main` 會自動跑測試、建置並部署（`.github/workflows/pages.yml`）。第一次要在 GitHub 打開：Settings → Pages → Build and deployment → Source 選「GitHub Actions」。部署後網址是 `https://slothslowing-jpg.github.io/AI-/`；放在自己的網站上，注音才會是教育部真人錄音。
+
 ## 目前狀態
 - 設計規格：[docs/GDD.md](docs/GDD.md)（草稿 v0.1）
 - M1 注音測驗核心與畫面已完成：單一畫面（不捲動）、三個階段、全程沒有英文拼音、金幣規則（餘額不為負）、金幣存在瀏覽器。
