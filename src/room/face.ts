@@ -9,6 +9,7 @@ import {
   type Texture,
 } from "three";
 import { darken, makeCanvas } from "./kit.ts";
+import { FACE_SHAPES, type FaceShape } from "./faceshape.ts";
 
 export type MouthStyle = "smile" | "open" | "grin";
 
@@ -20,6 +21,7 @@ export interface FaceSpec {
   eyeGap: number;
   mouth: MouthStyle;
   freckles: boolean;
+  skullW?: number; // 頭的橫向寬度（臉型決定）；沒給就是鵝蛋臉的 0.86
 }
 
 export const HEAD_R = 0.2;
@@ -31,9 +33,8 @@ const W = 880;
 const H = 600;
 // 眼睛偏低、嘴巴小、臉頰圓：臉部下半部的「娃娃臉」比例才可愛
 export const EYE_Y = -0.03;
-export const SKULL_W = 0.86; // 整顆頭的橫向寬度（1＝正圓）；太大會讓額頭、太陽穴那一段顯得過寬
-const JAW_TAPER = 0.22; // 下巴處再比臉頰窄多少（0＝不收）
-const CHIN_DROP = 0.15; // 下巴比球形往下多拉多少
+// 頭的寬度、下巴的收法由臉型決定（faceshape.ts）；鵝蛋臉是預設。
+const specSkullW = (spec: FaceSpec): number => spec.skullW ?? FACE_SHAPES.egg.skullW;
 // 五官是畫在「圓球」座標上，頭收窄後會被一起壓扁；這裡把眼睛的寬度與位置補回來，眼睛才不會變成直長的橢圓。
 // 眼距比原本略近、眼睛略小，眼睛離臉的邊緣才有空間。
 export const EYE_GAP_SCALE = 0.93; // 眼距（實際）相對原本
@@ -41,16 +42,17 @@ const EYE_W_SCALE = 0.95; // 眼寬（實際）相對原本
 
 // 頭的形狀：上半球保持圓（有頭髮遮著），從臉頰往下巴逐漸收窄、拉長，成為鵝蛋臉／瓜子臉，
 // 下巴小而有輪廓，臉頰不鼓。臉貼片也要套同樣的變形才會貼合。
-export function deformHead(geo: SphereGeometry, grow = 0): void {
+export function deformHead(geo: SphereGeometry, grow = 0, shape: FaceShape = FACE_SHAPES.egg): void {
+  const { skullW, jawTaper, chinDrop } = shape;
   const pos = geo.getAttribute("position");
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
     let y = pos.getY(i);
     let z = pos.getZ(i);
     const t = Math.max(0, -y / HEAD_R); // 0 在眼睛以上，1 在下巴
-    x *= SKULL_W * (1 - JAW_TAPER * Math.pow(t, 1.15)); // 上半部先整體收窄，越靠近下巴再收窄
+    x *= skullW * (1 - jawTaper * Math.pow(t, 1.15)); // 上半部先整體收窄，越靠近下巴再收窄
     z *= 1 - 0.14 * Math.pow(t, 1.5); // 下巴不要往前凸成圓球
-    y *= 1 + CHIN_DROP * Math.pow(t, 1.1); // 臉型拉長，下巴往下延伸
+    y *= 1 + chinDrop * Math.pow(t, 1.1); // 臉型拉長，下巴往下延伸
     const len = Math.hypot(x, y, z);
     if (grow > 0 && len > 0) {
       x += (x / len) * grow;
@@ -62,9 +64,9 @@ export function deformHead(geo: SphereGeometry, grow = 0): void {
   geo.computeVertexNormals();
 }
 
-export function faceGeometry(): SphereGeometry {
+export function faceGeometry(shape: FaceShape = FACE_SHAPES.egg): SphereGeometry {
   const g = new SphereGeometry(HEAD_R, 56, 40, Math.PI / 2 - LON / 2, LON, THETA0, THETA_LEN);
-  deformHead(g, 0.0012);
+  deformHead(g, 0.0012, shape);
   return g;
 }
 
@@ -87,8 +89,8 @@ const K = W / (HEAD_R * LON); // 每 1 單位長度的像素數
 type Ctx = CanvasRenderingContext2D;
 
 function drawEye(ctx: Ctx, spec: FaceSpec, side: number, open: number): void {
-  const [cx, cy] = toPixel((side * spec.eyeGap * EYE_GAP_SCALE) / SKULL_W, EYE_Y);
-  const rx = (spec.eyeSize * 1.3 * K * EYE_W_SCALE) / SKULL_W;
+  const [cx, cy] = toPixel((side * spec.eyeGap * EYE_GAP_SCALE) / specSkullW(spec), EYE_Y);
+  const rx = (spec.eyeSize * 1.3 * K * EYE_W_SCALE) / specSkullW(spec);
   const ry = spec.eyeSize * 1.52 * K * Math.max(0.0001, open);
   const outer = side; // 外側（朝臉頰）的方向
   const lashColor = hexCss(darken(spec.hair, 0.55));
@@ -249,8 +251,8 @@ function drawEye(ctx: Ctx, spec: FaceSpec, side: number, open: number): void {
 
 function drawBrow(ctx: Ctx, spec: FaceSpec, side: number): void {
   const browY = EYE_Y + spec.eyeSize * 1.52 + 0.03;
-  const gap = (spec.eyeGap * EYE_GAP_SCALE) / SKULL_W;
-  const half = (spec.eyeSize * 1.0 * EYE_W_SCALE) / SKULL_W;
+  const gap = (spec.eyeGap * EYE_GAP_SCALE) / specSkullW(spec);
+  const half = (spec.eyeSize * 1.0 * EYE_W_SCALE) / specSkullW(spec);
   const [x0, y0] = toPixel(side * (gap - half), browY - 0.004);
   const [x1, y1] = toPixel(side * gap, browY + 0.012);
   const [x2, y2] = toPixel(side * (gap + half * 1.05), browY - 0.002);
@@ -405,7 +407,28 @@ export interface FaceTextures {
   closed: Texture;
 }
 
-const cache = new Map<string, FaceTextures>();
+// 五官貼圖（三張、各 880×600）很占顯示記憶體。三位原本的公主常駐；玩家搭配出來的臉用完（沒人在用）
+// 就放進「閒置」清單，最多留 6 組，再多就把最舊的丟掉，不然小朋友一直換臉會越用越卡。
+interface CacheEntry {
+  tex: FaceTextures;
+  refs: number;
+}
+const cache = new Map<string, CacheEntry>();
+const IDLE_MAX = 6;
+
+function disposeTextures(t: FaceTextures): void {
+  t.open.dispose();
+  t.half.dispose();
+  t.closed.dispose();
+}
+
+function trimIdle(): void {
+  const idle = [...cache.entries()].filter(([, e]) => e.refs === 0);
+  for (let i = 0; i < idle.length - IDLE_MAX; i++) {
+    disposeTextures(idle[i][1].tex);
+    cache.delete(idle[i][0]);
+  }
+}
 
 function paint(spec: FaceSpec, open: number): CanvasTexture | null {
   const canvas = makeCanvas(W, H);
@@ -426,18 +449,34 @@ function paint(spec: FaceSpec, open: number): CanvasTexture | null {
   return tex;
 }
 
-// 睜眼、半閉、閉眼三張臉；同一位公主共用（快取）。Node 裡沒有畫布時回傳 null。
+// 睜眼、半閉、閉眼三張臉；相同的臉共用。用完要 releaseFaceTextures。Node 裡沒有畫布時回傳 null。
 export function faceTextures(spec: FaceSpec): FaceTextures | null {
   const key = JSON.stringify(spec);
   const hit = cache.get(key);
-  if (hit) return hit;
+  if (hit) {
+    hit.refs++;
+    cache.delete(key); // 放到最後面：最近用過的最晚被丟
+    cache.set(key, hit);
+    return hit.tex;
+  }
   const open = paint(spec, 1);
   const half = paint(spec, 0.5);
   const closed = paint(spec, 0);
   if (!open || !half || !closed) return null;
-  const t = { open, half, closed };
-  cache.set(key, t);
-  return t;
+  const tex = { open, half, closed };
+  cache.set(key, { tex, refs: 1 });
+  return tex;
+}
+
+export function releaseFaceTextures(tex: FaceTextures | null): void {
+  if (!tex) return;
+  for (const entry of cache.values()) {
+    if (entry.tex === tex) {
+      entry.refs = Math.max(0, entry.refs - 1);
+      break;
+    }
+  }
+  trimIdle();
 }
 
 // 貼在臉上的材質：用發光貼圖讓眼睛高光與腮紅在陰影裡也看得見。

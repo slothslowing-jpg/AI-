@@ -15,10 +15,12 @@ import { RoomController } from "./controller.ts";
 import { buildFurniture, buildPet } from "./decor.ts";
 import { disposeTree } from "./kit.ts";
 import { setupLighting, setupRenderer } from "./lighting.ts";
-import { createPrincess, PRESETS, type Princess } from "./princess.ts";
+import { createPrincess, CUSTOM_INDEX, PRESETS, type Princess, type PrincessPreset } from "./princess.ts";
+import { designToPreset, thumbKey, withOption, type DesignSlot, type PrincessDesign } from "../design/design.ts";
 import { swatch } from "./surface.ts";
 
 const SIZE = 176;
+const DESIGN_CACHE_MAX = 120;
 
 // 各種穿搭的取景（公主站立時的座標）：cx、cy 是畫面中心，half 是畫面的一半高度，yaw 是公主轉的角度。
 const FRAMES: Partial<Record<SlotKey, { cx: number; cy: number; half: number; yaw: number }>> = {
@@ -33,9 +35,20 @@ const FRAMES: Partial<Record<SlotKey, { cx: number; cy: number; half: number; ya
   shoes: { cx: 0, cy: 0.07, half: 0.165, yaw: 0.6 },
 };
 
+// 「打扮」的縮圖取景：臉型看整張臉（盤髮，下巴才看得到）、髮型看整顆頭、裙子看下半身
+const DESIGN_FRAMES: Partial<Record<DesignSlot, { cx: number; cy: number; half: number; yaw: number }>> = {
+  face: { cx: 0, cy: 1.77, half: 0.3, yaw: 0.3 },
+  hair: { cx: 0, cy: 1.68, half: 0.5, yaw: 0.6 },
+  skirt: { cx: 0, cy: 0.62, half: 0.62, yaw: 0.35 },
+};
+
 export interface Thumbs {
   // 取得商品縮圖（data URL）。第一次要現拍，之後用快取。
   get(item: Item, princessIndex: number): string;
+  // 「打扮」某一類的某個選項的縮圖：把選項套在目前設計的公主上拍。render 為 false 時只看快取。
+  design(slot: DesignSlot, optionId: string, design: PrincessDesign, render: boolean): string | null;
+  // 「我的公主」的造型改了：之後商店縮圖穿在新的她身上
+  setCustom(preset: PrincessPreset): void;
   dispose(): void;
 }
 
@@ -58,11 +71,15 @@ export function createThumbs(catalog: Catalog): Thumbs | null {
 
   const princesses = new Map<number, Princess>();
   const cache = new Map<string, string>();
+  const designCache = new Map<string, string>();
+
+  let customPreset: PrincessPreset | null = null;
+  const presetFor = (i: number): PrincessPreset => (i === CUSTOM_INDEX && customPreset ? customPreset : PRESETS[Math.min(i, PRESETS.length - 1)]);
 
   function princessFor(index: number): Princess {
     let p = princesses.get(index);
     if (!p) {
-      p = createPrincess(PRESETS[index]);
+      p = createPrincess(presetFor(index));
       const c = new RoomController();
       p.apply(c.update(1 / 60), 1);
       p.root.position.set(0, 0, 0);
@@ -127,10 +144,43 @@ export function createThumbs(catalog: Catalog): Thumbs | null {
   }
 
   return {
+    setCustom(preset: PrincessPreset): void {
+      customPreset = preset;
+      const old = princesses.get(CUSTOM_INDEX);
+      if (old) {
+        scene.remove(old.root);
+        old.dispose();
+        princesses.delete(CUSTOM_INDEX);
+      }
+      for (const k of [...cache.keys()]) if (k.startsWith(`${preset.id}:`)) cache.delete(k);
+    },
+    design(slot, optionId, design, render): string | null {
+      const frame = DESIGN_FRAMES[slot];
+      if (!frame) return null;
+      const key = `design:${slot}:${optionId}:${thumbKey(design, slot)}`;
+      const hit = designCache.get(key);
+      if (hit || !render) return hit ?? null;
+      // 臉型縮圖固定盤髮（丸子頭），頭髮不會遮住臉頰與下巴
+      const base = slot === "face" ? withOption(design, "hair", "bun") : design;
+      const p = createPrincess(designToPreset(withOption(base, slot, optionId)));
+      const c = new RoomController();
+      p.apply(c.update(1 / 60), 1);
+      p.root.position.set(0, 0, 0);
+      p.root.rotation.y = frame.yaw;
+      scene.add(p.root);
+      p.root.updateMatrixWorld(true);
+      frameCenter(frame.cx, frame.cy, frame.half);
+      const url = shoot();
+      scene.remove(p.root);
+      p.dispose();
+      designCache.set(key, url);
+      if (designCache.size > DESIGN_CACHE_MAX) designCache.delete(designCache.keys().next().value as string); // 丟掉最舊的，換太多次也不會一直吃記憶體
+      return url;
+    },
     get(item: Item, princessIndexIn: number): string {
       // 耳環要看得到耳朵：改用盤髮的公主（長髮會把耳朵遮住）
       const princessIndex = slotOf(item) === "earring" ? PRESETS.findIndex((x) => x.hairStyle === "bun") : princessIndexIn;
-      const key = `${item.category === "wallpaper" || item.category === "floor" || item.category === "furniture" || item.category === "pet" ? "-" : PRESETS[princessIndex].id}:${item.id}`;
+      const key = `${item.category === "wallpaper" || item.category === "floor" || item.category === "furniture" || item.category === "pet" ? "-" : presetFor(princessIndex).id}:${item.id}`;
       const hit = cache.get(key);
       if (hit) return hit;
       let url: string;

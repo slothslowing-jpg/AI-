@@ -1751,3 +1751,99 @@ body {
     font-size: 26px;
   }
 }
+
+/* ---------- 打扮：搭配我的公主 ---------- */
+.design-cats {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.design-detail {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.design-detail .shop-act {
+  min-width: 64px;
+}
+
+.design-item .shop-thumb-frame {
+  container-type: size; /* 色塊的大小跟著格子，永遠是正圓 */
+}
+
+.design-swatch {
+  display: block;
+  width: min(86cqw, 86cqh);
+  height: min(86cqw, 86cqh);
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.14), 0 2px 5px rgba(0, 0, 0, 0.12);
+}
+
+.design-name {
+  white-space: nowrap;
+  overflow: hidden;
+  font-size: clamp(11px, 1.8vh, 14px);
+}
+
+.design-item[aria-pressed="true"] .design-name {
+  color: var(--pink);
+}
+
+.pick.mine {
+  color: #fff;
+  font-size: 17px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+/* 房間下緣：站坐躺近＋四位公主，共八顆按鈕。按鈕大小跟著房間畫面的寬度走（舊瀏覽器不支援 cqw 就用上面的固定大小），
+   這樣平板直放、手機橫放等房間畫面很窄的時候也放得下、不會疊在一起。 */
+@media (max-width: 430px) {
+  .stage-controls {
+    left: 6px;
+    right: 6px;
+  }
+}
+
+.stage {
+  container-type: inline-size;
+}
+
+.ctl-group {
+  gap: clamp(3px, 1.3cqw, 8px);
+}
+
+.act,
+.pick {
+  width: clamp(28px, 10.2cqw, 46px);
+  height: clamp(28px, 10.2cqw, 46px);
+  font-size: clamp(13px, 4.2cqw, 20px);
+  border-width: clamp(2px, 0.7cqw, 3px);
+}
+
+.pick.mine {
+  font-size: clamp(12px, 3.6cqw, 17px);
+}
+
+/* 六個主分頁在窄的學習區（手機直向、平板橫放時右半邊）排成同一排。「認識注音、拼音」比較長，放不下就在頓號處換成兩行，
+   不要讓分頁多佔一排，下面的題目區才有地方。依學習區自己的寬度判斷（不是整個螢幕的寬度）。 */
+.quiz {
+  container: quiz / inline-size;
+}
+
+@container quiz (max-width: 620px) {
+  .tabs > .tab-group:first-child {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    gap: 3px;
+  }
+  .tabs > .tab-group:first-child .tab {
+    flex: 0 1 auto;
+    min-width: 0;
+    min-height: 36px;
+    padding: 2px 5px;
+    font-size: 13px;
+    line-height: 1.15;
+    white-space: normal;
+    word-break: keep-all;
+    text-align: center;
+  }
+}

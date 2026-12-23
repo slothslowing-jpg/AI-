@@ -26,15 +26,17 @@ import { createKitchen } from "./kitchen.ts";
 import { PetWanderer, type PetPose } from "./pet.ts";
 import { ACT_EMOTES, ACT_SECONDS, actPose, NEUTRAL, STAGE_SCALE, type PetAct, type PetStage } from "./petact.ts";
 import { HOUSE, LIVING, OBSTACLES, TREE, ZONE_ANCHORS, zoneAt, type Action, type Furniture, type Pose, type SeatId, type ZoneId } from "./plan.ts";
-import { createPrincess, PRESETS, type FocusPart, type Princess } from "./princess.ts";
+import { createPrincess, CUSTOM_INDEX, PRESETS, type FocusPart, type Princess, type PrincessPreset } from "./princess.ts";
 import { applyFloor, applyWallpaper, createRoom, disposeObject } from "./room.ts";
 import { floorTexture } from "./surface.ts";
 import { contactShadow, contactUnder, disposeContactTextures } from "./contact.ts";
 
 export interface RoomApi {
   act(action: Action): void;
-  setPrincess(index: number): void;
+  setPrincess(index: number): void; // 0～2 是三位原創公主，3（CUSTOM_INDEX）是「我的公主」
   princessIndex(): number;
+  // 設定「我的公主」的造型；select 為 true（預設）時，馬上換成她。
+  setCustomPrincess(preset: PrincessPreset, select?: boolean): void;
   // 換裝與佈置：公主的穿搭、壁紙、地板、家具、寵物。沒指定的部位會回到預設。
   setLooks(looks: SceneLooks): void;
   // 鏡頭：close 跟著公主拉近，room 看見整個房間；試穿時可以再對準某個身體部位（null 取消）。
@@ -85,7 +87,7 @@ function fitShadowCamera(key: DirectionalLight): void {
 }
 
 // 在 container 裡建立 3D 房間。裝置不支援 WebGL 時回傳 null，由呼叫端保留原本的占位畫面。
-export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: SceneLooks = { furniture: {} }): RoomApi | null {
+export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: SceneLooks = { furniture: {} }, customPreset: PrincessPreset | null = null): RoomApi | null {
   let renderer: WebGLRenderer;
   try {
     renderer = new WebGLRenderer({ antialias: true, alpha: true });
@@ -165,9 +167,12 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
   contactGroup.add(contactShadow(HOUSE.minX - 0.02, (HOUSE.minZ + LIVING.maxZ) / 2, 0.12, LIVING.maxZ - HOUSE.minZ, { strength: 0.32, blur: 0.42 }));
 
   const controller = new RoomController();
-  let index = Math.min(Math.max(startIndex, 0), PRESETS.length - 1);
+  let custom: PrincessPreset | null = customPreset;
+  const maxIndex = (): number => (custom ? CUSTOM_INDEX : PRESETS.length - 1);
+  const presetAt = (i: number): PrincessPreset => (i === CUSTOM_INDEX && custom ? custom : PRESETS[Math.min(i, PRESETS.length - 1)]);
+  let index = Math.min(Math.max(startIndex, 0), maxIndex());
   let looks: SceneLooks = initialLooks;
-  let princess: Princess = createPrincess(PRESETS[index], looks);
+  let princess: Princess = createPrincess(presetAt(index), looks);
   scene.add(princess.root);
 
   // ---- 家具、寵物、壁紙與地板 ----
@@ -518,12 +523,21 @@ export function mountRoom(container: HTMLElement, startIndex = 0, initialLooks: 
   return {
     act: (a) => controller.act(a),
     setPrincess(i: number): void {
-      const next = Math.min(Math.max(i, 0), PRESETS.length - 1);
+      const next = Math.min(Math.max(i, 0), maxIndex());
       if (next === index) return;
       scene.remove(princess.root);
       princess.dispose();
       index = next;
-      princess = createPrincess(PRESETS[index], looks);
+      princess = createPrincess(presetAt(index), looks);
+      scene.add(princess.root);
+    },
+    setCustomPrincess(preset: PrincessPreset, select = true): void {
+      custom = preset;
+      if (!select && index !== CUSTOM_INDEX) return;
+      scene.remove(princess.root);
+      princess.dispose();
+      index = CUSTOM_INDEX;
+      princess = createPrincess(preset, looks);
       scene.add(princess.root);
     },
     princessIndex: () => index,

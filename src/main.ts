@@ -44,11 +44,21 @@ import {
   type MathTier,
 } from "./math/quiz.ts";
 import { isMatch, makeConnectRounds, type ConnectRound } from "./learning/connect.ts";
-import type { FocusPart } from "./room/princess.ts";
+import { CUSTOM_INDEX, type FocusPart } from "./room/princess.ts";
 import { mountRoom, type RoomApi } from "./room/scene.ts";
 import { createTraceBoard, type TraceBoard, type TraceEvent } from "./trace.ts";
 import { createThumbs, type Thumbs } from "./room/thumbs.ts";
-import { buildRoomControls, savedPrincessIndex } from "./room/ui.ts";
+import { buildRoomControls, savePrincessChoice, savedPrincessIndex, type RoomControls } from "./room/ui.ts";
+import {
+  designToPreset,
+  loadDesign,
+  randomDesign,
+  saveDesign,
+  withOption,
+  type DesignSlot,
+  type PrincessDesign,
+} from "./design/design.ts";
+import { renderDesigner } from "./design/view.ts";
 import shopData from "../content/shop.json";
 import { buildCatalog, slotOf, type CategoryId, type Item, type RawShop } from "./shop/catalog.ts";
 import { renderShop, type ShopViewState } from "./shop/view.ts";
@@ -71,7 +81,7 @@ const PET_TICK_MS = 30_000; // 寵物的飽足、心情等數值，每 30 秒重
 const CATALOG = buildCatalog(shopData as unknown as RawShop);
 const LEVELS: Level[] = ["初階", "中階", "高階"];
 
-type View = "learn" | "trace" | "quiz" | "pet" | "shop";
+type View = "learn" | "trace" | "quiz" | "pet" | "design" | "shop";
 type LearnMode = "symbols" | "spell";
 type QuizMode = "listen" | "connect" | "trace" | "math"; // 測驗的四種玩法：聽一聽、連一連、描一描、算一算
 
@@ -109,6 +119,8 @@ interface State {
   coins: number;
   wardrobe: Wardrobe;
   shop: ShopViewState;
+  design: PrincessDesign; // 打扮：我的公主目前的搭配
+  designSlot: DesignSlot; // 打扮：目前在選哪一類
   petBook: PetBook; // 每隻寵物（商店商品編號）的數值與經驗
   petMsg: string; // 寵物說的話（照顧動作的結果）
   sessionPaid: boolean; // 這一局的完成獎勵（寵物經驗）發過了嗎
@@ -224,6 +236,8 @@ const state: State = {
   coins: loadCoins(),
   wardrobe: loadWardrobe(),
   shop: { category: "hair", selectedId: null, preview: false },
+  design: loadDesign(),
+  designSlot: "face",
   petBook: {},
   petMsg: "",
   sessionPaid: false,
@@ -350,6 +364,7 @@ function render(): void {
         { value: "trace", label: "描注音" },
         { value: "quiz", label: "測驗" },
         { value: "pet", label: "寵物" },
+        { value: "design", label: "打扮" },
         { value: "shop", label: "商店" },
       ],
       state.view,
@@ -359,6 +374,7 @@ function render(): void {
         state.locked = false;
         state.shop.preview = false; // 離開商店時，試穿的東西會脫掉
         state.petMsg = "";
+        if (v === "design") selectCustomPrincess(); // 打扮的是「我的公主」，進來就換成她
         render();
         applyLooks();
       },
@@ -430,6 +446,10 @@ function render(): void {
   }
   if (state.view === "shop") {
     renderShopView();
+    return;
+  }
+  if (state.view === "design") {
+    renderDesignView();
     return;
   }
   if (state.view === "pet") {
@@ -772,6 +792,86 @@ function renderPetTab(): void {
   });
 }
 
+// ---------- 打扮：搭配「我的公主」 ----------
+let roomControls: RoomControls | null = null;
+
+// 打扮的是「我的公主」：把設計送進 3D 房間並選成目前的公主
+function selectCustomPrincess(): void {
+  if (!roomApi) return;
+  roomApi.setCustomPrincess(designToPreset(state.design), true);
+  savePrincessChoice(CUSTOM_INDEX);
+  roomControls?.refreshCustom(designToPreset(state.design));
+  roomControls?.syncPick();
+}
+
+// 挑哪一類，鏡頭就對準那個部位：臉、髮型、髮色、眼睛看頭，洋裝看上半身，裙子看下半身
+function designFocus(slot: DesignSlot): FocusPart | null {
+  switch (slot) {
+    case "face":
+    case "hair":
+    case "hairColor":
+    case "eye":
+      return "head";
+    case "dress":
+      return "upper";
+    case "skirt":
+      return "lower";
+    default:
+      return null; // 膚色：看整個人（臉、手、腿都是皮膚）
+  }
+}
+
+// 商店買的東西會蓋住基本造型：戴著商店的髮型時，換髮型看不出來，所以要提醒、並提供「脫下」
+function designCover(slot: DesignSlot): { slot: "hair" | "top" | "bottom"; text: string } | null {
+  const map: Partial<Record<DesignSlot, { slot: "hair" | "top" | "bottom"; text: string }>> = {
+    hair: { slot: "hair", text: "戴著商店的髮型，先脫下才看得到" },
+    hairColor: { slot: "hair", text: "戴著商店的髮型，先脫下才看得到" },
+    dress: { slot: "top", text: "穿著商店的上衣，先脫下才看得到" },
+    skirt: { slot: "bottom", text: "穿著商店的褲子或裙子，先脫下才看得到" },
+  };
+  const c = map[slot];
+  return c && state.wardrobe.worn[c.slot] !== undefined ? c : null;
+}
+
+function changeDesign(next: PrincessDesign): void {
+  state.design = next;
+  saveDesign(next);
+  selectCustomPrincess();
+  if (thumbs) thumbs.setCustom(designToPreset(next));
+}
+
+function renderDesignView(): void {
+  renderDesigner(quizRoot, {
+    design: state.design,
+    slot: state.designSlot,
+    thumb: (slot, id, render) => getThumbs()?.design(slot, id, state.design, render) ?? null,
+    covered: (slot) => designCover(slot)?.text ?? null,
+    onSlot(slot) {
+      state.designSlot = slot;
+      render();
+      applyLooks();
+    },
+    onPick(slot, id) {
+      changeDesign(withOption(state.design, slot, id));
+      render();
+      applyLooks();
+    },
+    onRandom() {
+      changeDesign(randomDesign());
+      render();
+      applyLooks();
+    },
+    onUncover(slot) {
+      const c = designCover(slot);
+      if (!c) return;
+      state.wardrobe = takeOff(state.wardrobe, c.slot);
+      saveWardrobe(state.wardrobe);
+      render();
+      applyLooks();
+    },
+  });
+}
+
 // ---------- 商店 ----------
 function previewItem(): Item | null {
   if (state.view !== "shop" || !state.shop.preview || !state.shop.selectedId) return null;
@@ -785,7 +885,7 @@ function applyLooks(): void {
   syncPetScene(item); // 先設好寵物的大小，再換裝，新出現的寵物才不會從別的大小縮放過來
   roomApi?.setLooks(resolveLooks(state.wardrobe, CATALOG, item));
   const petHere = state.view === "pet" && activePetItem() !== null;
-  roomApi?.setFocus(item ? focusFor(item) : state.view === "pet" ? (petHere ? "pet" : "room") : null);
+  roomApi?.setFocus(item ? focusFor(item) : state.view === "pet" ? (petHere ? "pet" : "room") : state.view === "design" ? designFocus(state.designSlot) : null);
   roomApi?.onPetTap(state.view === "pet" ? petPat : null);
 }
 
@@ -812,7 +912,10 @@ function focusFor(item: Item): FocusPart | "room" {
 }
 
 function getThumbs(): Thumbs | null {
-  if (thumbs === undefined) thumbs = roomApi ? createThumbs(CATALOG) : null;
+  if (thumbs === undefined) {
+    thumbs = roomApi ? createThumbs(CATALOG) : null;
+    thumbs?.setCustom(designToPreset(state.design));
+  }
   return thumbs;
 }
 
@@ -1327,10 +1430,10 @@ render();
 // ---------- 上半屏：3D 公主房間 ----------
 const stage = document.querySelector(".stage") as HTMLElement;
 const stage3d = document.getElementById("stage3d") as HTMLElement;
-roomApi = mountRoom(stage3d, savedPrincessIndex(), resolveLooks(state.wardrobe, CATALOG));
+roomApi = mountRoom(stage3d, savedPrincessIndex(), resolveLooks(state.wardrobe, CATALOG), designToPreset(state.design));
 if (roomApi) {
   stage.classList.add("has-3d"); // 隱藏占位畫面
-  buildRoomControls(stage, roomApi, () => {
+  roomControls = buildRoomControls(stage, roomApi, designToPreset(state.design), () => {
     if (state.view === "shop") render(); // 換公主後，商店縮圖要換成她穿的樣子
   });
   applyLooks(); // 寵物的大小、心情
@@ -1347,6 +1450,7 @@ if (roomApi) {
       coins: () => state.coins,
       catalog: CATALOG,
       answer: () => (state.mode === "math" ? String(state.math[state.index]?.answer ?? "") : state.questions[state.index]?.answer) ?? null, // 聽一聽、算一算：目前這題的答案
+      design: () => state.design,
       pets: () => state.petBook,
       awardExp: awardPetExp,
       tick: tickPets,

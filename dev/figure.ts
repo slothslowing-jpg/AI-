@@ -7,6 +7,7 @@ import { emptyWardrobe, resolveLooks, wear } from "../src/shop/wardrobe.ts";
 import { RoomController } from "../src/room/controller.ts";
 import { setupLighting, setupRenderer } from "../src/room/lighting.ts";
 import { createPrincess, PRESETS } from "../src/room/princess.ts";
+import { DEFAULT_DESIGN, designToPreset, withOption, type DesignSlot } from "../src/design/design.ts";
 
 const q = new URLSearchParams(location.search);
 const catalog = buildCatalog(shopData as unknown as RawShop);
@@ -40,7 +41,17 @@ renderer.setClearColor(0xffeaf1, 1);
 setupRenderer(renderer, true);
 const scene = new Scene();
 setupLighting(scene, renderer, { shadows: true, shadowExtent: 3 });
-const pr = createPrincess(PRESETS[Number(q.get("p") ?? 0)], looks);
+// ?design=face:melon,hair:braid,... 用「打扮」的選項組一位公主
+let preset = PRESETS[Number(q.get("p") ?? 0)];
+if (q.get("design") !== null) {
+  let d = DEFAULT_DESIGN;
+  for (const part of (q.get("design") ?? "").split(",").filter(Boolean)) {
+    const [slot, id] = part.split(":");
+    d = withOption(d, slot as DesignSlot, id);
+  }
+  preset = designToPreset(d);
+}
+const pr = createPrincess(preset, looks);
 const c = new RoomController();
 pr.apply(c.update(1 / 60), 1);
 pr.root.position.set(0, 0, 0);

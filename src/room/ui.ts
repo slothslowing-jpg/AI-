@@ -1,5 +1,5 @@
 import { ZONE_ANCHORS, ZONE_IDS, zoneAt, type ZoneId } from "./plan.ts";
-import { PRESETS } from "./princess.ts";
+import { CUSTOM_INDEX, PRESETS, type PrincessPreset } from "./princess.ts";
 import type { RoomApi } from "./scene.ts";
 
 const KEY = "zhuyin.princess";
@@ -7,7 +7,7 @@ const KEY = "zhuyin.princess";
 export function savedPrincessIndex(): number {
   try {
     const v = Number(localStorage.getItem(KEY));
-    return Number.isInteger(v) && v >= 0 && v < PRESETS.length ? v : 0;
+    return Number.isInteger(v) && v >= 0 && v <= CUSTOM_INDEX ? v : 0; // 3 = 我的公主
   } catch {
     return 0;
   }
@@ -21,8 +21,21 @@ function savePrincessIndex(i: number): void {
   }
 }
 
-// 房間下緣的按鈕：站／坐／躺，以及三位公主的選擇。
-export function buildRoomControls(parent: HTMLElement, api: RoomApi, onPrincessChange?: () => void): void {
+export function savePrincessChoice(i: number): void {
+  savePrincessIndex(i);
+}
+
+export interface RoomControls {
+  // 「我的公主」的造型改了：更新按鈕上的顏色
+  refreshCustom(preset: PrincessPreset): void;
+  // 公主是別的地方換掉的（例如進入「打扮」分頁自動換成我的公主）：按鈕的選取狀態跟著更新
+  syncPick(): void;
+}
+
+const css = (n: number): string => `#${n.toString(16).padStart(6, "0")}`;
+
+// 房間下緣的按鈕：站／坐／躺，以及公主的選擇（三位原創公主＋我的公主）。
+export function buildRoomControls(parent: HTMLElement, api: RoomApi, custom: PrincessPreset, onPrincessChange?: () => void): RoomControls {
   const bar = document.createElement("div");
   bar.className = "stage-controls";
 
@@ -63,19 +76,24 @@ export function buildRoomControls(parent: HTMLElement, api: RoomApi, onPrincessC
   const picks = document.createElement("div");
   picks.className = "ctl-group";
   const buttons: HTMLButtonElement[] = [];
-  PRESETS.forEach((p, i) => {
+  const paint = (b: HTMLButtonElement, p: PrincessPreset): void => {
+    b.style.setProperty("--swatch", css(p.dress));
+    b.style.setProperty("--hair", css(p.hair));
+  };
+  const syncPick = (): void => buttons.forEach((x, j) => x.setAttribute("aria-pressed", String(j === api.princessIndex())));
+  [...PRESETS, custom].forEach((p, i) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "pick";
-    b.style.setProperty("--swatch", `#${p.dress.toString(16).padStart(6, "0")}`);
-    b.style.setProperty("--hair", `#${p.hair.toString(16).padStart(6, "0")}`);
+    b.className = i === CUSTOM_INDEX ? "pick mine" : "pick";
+    paint(b, p);
+    if (i === CUSTOM_INDEX) b.textContent = "我";
     b.title = p.name;
     b.setAttribute("aria-label", `選擇${p.name}`);
     b.setAttribute("aria-pressed", String(i === api.princessIndex()));
     b.addEventListener("click", () => {
       api.setPrincess(i);
       savePrincessIndex(i);
-      buttons.forEach((x, j) => x.setAttribute("aria-pressed", String(j === i)));
+      syncPick();
       onPrincessChange?.();
     });
     buttons.push(b);
@@ -118,4 +136,8 @@ export function buildRoomControls(parent: HTMLElement, api: RoomApi, onPrincessC
   };
   syncZone();
   window.setInterval(syncZone, 250);
+  return {
+    refreshCustom: (preset) => paint(buttons[CUSTOM_INDEX], preset),
+    syncPick,
+  };
 }

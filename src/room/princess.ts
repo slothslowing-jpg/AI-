@@ -2,7 +2,9 @@ import { Color, Group, Mesh, SphereGeometry, TorusGeometry, Vector3, type Materi
 import type { SceneLooks } from "../shop/wardrobe.ts";
 import type { PoseParams } from "./controller.ts";
 import { clearGroup, disposeMaterial, limbGeometry, mesh, shadowAll, skinMaterial } from "./kit.ts";
-import { deformHead, EYE_GAP_SCALE, faceGeometry, faceMaterial, faceTextures, HEAD_R, SKULL_W, type FaceSpec, type MouthStyle } from "./face.ts";
+import { deformHead, EYE_GAP_SCALE, faceGeometry, faceMaterial, faceTextures, HEAD_R, releaseFaceTextures, type FaceSpec, type MouthStyle } from "./face.ts";
+import { BASE_SKULL_W, faceShapeOf, type FaceShapeId } from "./faceshape.ts";
+import type { HairShape, SkirtShape } from "../shop/catalog.ts";
 import {
   buildEarrings,
   buildGlasses,
@@ -18,7 +20,7 @@ import {
   type BottomParts,
 } from "./outfit.ts";
 
-export type HairStyle = "long" | "twin" | "bun";
+export type HairStyle = HairShape; // 預設髮型可以是商店裡的任何一種髮型
 
 // 三位原創公主。每位的髮型、臉型、五官與配色都不同（見 docs/GDD.md 3.4）。
 export interface PrincessPreset {
@@ -36,6 +38,8 @@ export interface PrincessPreset {
   eyeGap: number;
   mouth: MouthStyle;
   freckles: boolean;
+  faceShape?: FaceShapeId; // 臉型；沒給就是鵝蛋臉（原本三位公主的臉型）
+  skirt?: SkirtShape; // 預設裙子的款式；沒給就是 A 字裙
 }
 
 export const PRESETS: PrincessPreset[] = [
@@ -89,6 +93,9 @@ export const PRESETS: PrincessPreset[] = [
   },
 ];
 
+// 第四位是小朋友自己搭配的「我的公主」（見 src/design/design.ts），位置接在三位原創公主後面。
+export const CUSTOM_INDEX = PRESETS.length;
+
 // 相機要對準的身體部位（試穿時拉近用）
 export type FocusPart = "all" | "head" | "upper" | "lower" | "feet";
 
@@ -141,7 +148,7 @@ export function createPrincess(preset: PrincessPreset, initial?: SceneLooks): Pr
   const defaults = {
     hair: { shape: preset.hairStyle, color: hex(preset.hair), tie: hex(preset.accent) },
     top: { style: "dress" as const, color: hex(preset.dress), trim: hex(preset.accent), pattern: "none" as const, patternColor: "#ffffff" },
-    skirt: { shape: "aline" as const, color: hex(preset.dress), trim: hex(preset.accent), pattern: "none" as const, patternColor: "#ffffff" },
+    skirt: { shape: (preset.skirt ?? "aline") as SkirtShape, color: hex(preset.dress), trim: hex(preset.accent), pattern: "none" as const, patternColor: "#ffffff" },
     shoes: { type: "flat" as const, color: hex(preset.accent), sole: hex(preset.accent), trim: hex(preset.accent) },
   };
 
@@ -162,20 +169,22 @@ export function createPrincess(preset: PrincessPreset, initial?: SceneLooks): Pr
   neck.position.y = 0.655;
   body.add(neck);
 
+  const shape = faceShapeOf(preset.faceShape);
+  const widthK = shape.skullW / BASE_SKULL_W; // 髮型、頭飾、耳飾照鵝蛋臉做的，臉型不同要跟著橫向縮放
   const head = new Group();
   head.name = "head";
   head.position.y = HEAD_Y;
   head.scale.set(preset.faceW * HEAD_SCALE, preset.faceH * HEAD_SCALE, HEAD_SCALE);
   body.add(head);
   const skull = new SphereGeometry(HEAD_R, 56, 40);
-  deformHead(skull);
+  deformHead(skull, 0, shape);
   head.add(mesh(skull, skin, "face"));
 
   // 耳朵：小小的，耳垂粉粉的
   for (const side of [-1, 1]) {
     const ear = mesh(new SphereGeometry(0.03, 14, 10), earMat, "ear");
     ear.scale.set(0.42, 1, 0.78);
-    ear.position.set(side * 0.168, -0.03, -0.01);
+    ear.position.set(side * 0.168 * widthK, -0.03, -0.01);
     head.add(ear);
   }
 
@@ -188,12 +197,13 @@ export function createPrincess(preset: PrincessPreset, initial?: SceneLooks): Pr
     eyeGap: preset.eyeGap,
     mouth: preset.mouth,
     freckles: preset.freckles,
+    skullW: shape.skullW,
   };
   const faceTex = faceTextures(texSpec);
   let faceMat: MeshStandardMaterial | null = null;
   if (faceTex) {
     faceMat = faceMaterial(faceTex.open);
-    const decal = mesh(faceGeometry(), faceMat, "faceDecal");
+    const decal = mesh(faceGeometry(shape), faceMat, "faceDecal");
     decal.renderOrder = 2;
     head.add(decal);
   }
@@ -206,9 +216,9 @@ export function createPrincess(preset: PrincessPreset, initial?: SceneLooks): Pr
   const earSlot = new Group();
   head.add(hairSlot, glassesSlot, headwearSlot, earSlot);
   // 頭收窄了，髮型、頭飾、耳飾（都是照圓頭做的）也跟著橫向收一點；頭髮保留一點蓬度，所以收得比頭少。
-  hairSlot.scale.x = 0.93;
-  headwearSlot.scale.x = 0.93;
-  earSlot.scale.x = SKULL_W;
+  hairSlot.scale.x = 0.93 * widthK;
+  headwearSlot.scale.x = 0.93 * widthK;
+  earSlot.scale.x = shape.skullW;
 
   // ---- 手臂 ----
   // 人偶的關節接縫：比膚色略深的一圈細線（手肘、手腕、膝蓋），像可動人偶關節的分模線
@@ -308,7 +318,7 @@ export function createPrincess(preset: PrincessPreset, initial?: SceneLooks): Pr
     }
     if (changed("glasses", l.glasses)) {
       clearGroup(glassesSlot);
-      if (l.glasses) fill(glassesSlot, buildGlasses(l.glasses, preset.eyeGap * EYE_GAP_SCALE, HEAD_R * SKULL_W));
+      if (l.glasses) fill(glassesSlot, buildGlasses(l.glasses, preset.eyeGap * EYE_GAP_SCALE, HEAD_R * shape.skullW));
     }
     if (changed("headwear", l.headwear)) fill(headwearSlot, l.headwear ? buildHeadwear(l.headwear) : buildTiara(preset.accent));
     if (changed("earring", l.earring)) {
@@ -415,6 +425,7 @@ export function createPrincess(preset: PrincessPreset, initial?: SceneLooks): Pr
         }
       });
       mats.forEach(disposeMaterial);
+      releaseFaceTextures(faceTex);
     },
   };
 }
