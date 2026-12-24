@@ -17,8 +17,9 @@ from pipeline.config import OUTPUT, ROOT, TOPICS_CSV
 SCRIPTS = ROOT / "scripts"
 STATE = OUTPUT / "schedule.json"
 TW = timezone(timedelta(hours=8))  # 台灣沒有日光節約時間
-PUBLISH_HOUR = int(os.getenv("PUBLISH_HOUR", "18"))  # 每天幾點公開（台灣時間）
-MAX_UPLOADS_PER_RUN = int(os.getenv("MAX_UPLOADS_PER_RUN", "3"))  # 每次最多上傳幾支（避免撞到 YouTube 每日上傳上限）
+# 每天幾點公開（台灣時間，可填多個，用逗號分開，例如 12,18）。舊的 PUBLISH_HOUR 仍可用。
+PUBLISH_HOURS = sorted({int(x) for x in os.getenv("PUBLISH_HOURS", os.getenv("PUBLISH_HOUR", "12,18")).split(",") if x.strip()})
+MAX_UPLOADS_PER_RUN = int(os.getenv("MAX_UPLOADS_PER_RUN", "4"))  # 每次最多上傳幾支（避免撞到 YouTube 每日上傳上限）
 
 
 def _rows():
@@ -136,11 +137,18 @@ def _caption(script: dict, out_dir) -> str:
 
 
 def _next_slot(state: dict) -> datetime:
-    tomorrow = (datetime.now(TW) + timedelta(days=1)).replace(hour=PUBLISH_HOUR, minute=0, second=0, microsecond=0)
-    if not state:
-        return tomorrow
-    last = max(datetime.fromisoformat(v) for v in state.values())
-    return max(tomorrow, last + timedelta(days=1))
+    """下一個還沒用掉、且至少在 1 小時後的公開時段（依 PUBLISH_HOURS 逐日排）。"""
+    earliest = datetime.now(TW) + timedelta(hours=1)
+    if state:
+        last = max(datetime.fromisoformat(v) for v in state.values())
+        earliest = max(earliest, last + timedelta(minutes=1))
+    day = earliest.replace(hour=0, minute=0, second=0, microsecond=0)
+    while True:
+        for h in PUBLISH_HOURS:
+            slot = day.replace(hour=h)
+            if slot >= earliest:
+                return slot
+        day += timedelta(days=1)
 
 
 def schedule():
